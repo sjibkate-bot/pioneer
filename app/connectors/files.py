@@ -5,32 +5,27 @@ import logging
 
 import pandas as pd
 
+from ..ai.claude import AIError
 from ..ai.provider import get_provider
-from ..pipeline import ingest_dataframe, ingest_document, ingest_rows
+from ..pipeline import LOAD, ingest_dataframe, ingest_document, ingest_rows, load_context, store_document_only
 from .sheets import ingest_workbook
 
 log = logging.getLogger(__name__)
 
 
-BRONZE_MAX_BYTES = 15 * 1024 * 1024
-
-
-def _bronze_file(filename: str, data: bytes, source_id: str) -> dict:
-    """Keep the file exactly as received (evidence of record) with its hash."""
-    import hashlib
-    from ..db import get_db
-    from ..models import now
-    digest = hashlib.sha256(data).hexdigest()
-    doc = {"sha256": digest, "filename": filename, "source_id": source_id, "size": len(data),
-           "received_at": now(), "content": data if len(data) <= BRONZE_MAX_BYTES else None}
-    get_db().bronze_files.insert_one(doc)
-    return {"sha256": digest, "size": len(data)}
-
-
 def ingest_file(filename: str, data: bytes, source_id: str, record_type_hint: str | None = None) -> list[dict]:
     if not data:
         raise ValueError("empty file")
-    _bronze_file(filename, data, source_id)
+    from .. import documents
+    doc = documents.register(filename, data, source_id)      # object store + documents (Bronze holds the hash)
+    token = LOAD.set({**load_context(), "document": {"sha256": doc["sha256"], "filename": filename}})
+    try:
+        return _ingest(filename, data, source_id, record_type_hint)
+    finally:
+        LOAD.reset(token)
+
+
+def _ingest(filename: str, data: bytes, source_id: str, record_type_hint: str | None) -> list[dict]:
     name = filename.lower()
     results: list[dict] = []
 
@@ -57,17 +52,23 @@ def ingest_file(filename: str, data: bytes, source_id: str, record_type_hint: st
         results.extend(_ingest_pdf(filename, data, source_id, record_type_hint))
     else:  # .txt, .eml, .md, anything textual
         text = data.decode("utf-8", errors="replace")
-        results.append(ingest_document(source_id=source_id, source_type="document",
-                                       text=text, filename=filename))
+        try:
+            results.append(ingest_document(source_id=source_id, source_type="document", text=text, filename=filename))
+        except AIError as e:        # AI off or refused by the classification gate: keep it in Bronze
+            results.append(store_document_only(source_id=source_id, source_type="document", filename=filename,
+                                               text=text, reason=str(e)))
     return results
 
 
 def _ingest_pdf(filename, data, source_id, record_type_hint):
-    # With AI available, Claude reads the PDF directly: layout, tables, scans and
-    # free text all at once. Without AI, fall back to table extraction.
+    # With AI available and allowed by the classification gate, Claude reads the PDF directly:
+    # layout, tables, scans and free text all at once. Otherwise: ruled tables, read locally.
+    note = "no ruled tables found; scanned or free-form PDFs need the document reader (Phase 2)"
     if get_provider().name != "rules":
-        return [ingest_document(source_id=source_id, source_type="pdf",
-                                pdf_bytes=data, filename=filename)]
+        try:
+            return [ingest_document(source_id=source_id, source_type="pdf", pdf_bytes=data, filename=filename)]
+        except AIError as e:
+            note = f"read locally ({e}); " + note
     import pdfplumber
 
     out = []
@@ -84,8 +85,7 @@ def _ingest_pdf(filename, data, source_id, record_type_hint):
                                             record_type_hint=record_type_hint,
                                             meta={"file": filename, "page": i}))
     if not out:
-        out.append({"file": filename, "records": 0,
-                     "note": "no ruled tables found; scanned or free-form PDFs need AI (set ANTHROPIC_API_KEY)"})
+        out.append(store_document_only(source_id=source_id, source_type="pdf", filename=filename, text=None, reason=note))
     return out
 
 

@@ -1,7 +1,8 @@
 """Entity registry: the data model as data, so any industry's data can be read, governed
 and served without code changes.
 
-* Core entities are the ones defined in models.ENTITIES (supply chain, MRO/depot, risk).
+* Core entities are the ones defined in models.ENTITIES (in Pioneer only "other"; the Pioneer
+  data model is the pioneer_core pack, which is always enabled).
 * Registered entities are stored in the `entity_registry` collection, created by a person
   (from Mapping Studio, from an industry pack, or through the API), versioned, and applied
   at runtime: they join ENTITIES, the field-type sets, the column synonyms used for mapping,
@@ -20,7 +21,13 @@ Definition (what POST /api/entities accepts):
      ...],
   "key": ["work_order_id"],                  # natural key: newer loads replace older versions
   "key_mode": "snapshot",                    # snapshot (keep newest) or event (every row is an event)
-  "freshness_field": "updated_at", "freshness_days": 30
+  "freshness_field": "updated_at", "freshness_days": 30,
+
+  # Pioneer access policy (read by app/access.py)
+  "module": "buy",                           # module a user needs to read it (none = shared)
+  "scope_field": {"sourcing_event_id": "sourcing_event_id"},   # record scope from its own fields
+  "sealed": {"by": "sourcing_event_id",      # redacted until that sourcing event is opened
+             "fields": ["unit_price", "lead_time_days"]}
 }
 """
 import copy
@@ -87,6 +94,16 @@ def validate(defn: dict, *, existing: Optional[dict] = None) -> list[str]:
         errs.append("key_mode must be snapshot or event")
     if defn.get("domain") and not NAME.match(defn["domain"]):
         errs.append("domain must be snake_case")
+    sealed = defn.get("sealed")
+    if sealed:
+        if sealed.get("by") not in seen:
+            errs.append("sealed.by must be one of the fields (the sourcing event id)")
+        bad = [f for f in sealed.get("fields") or [] if f not in seen]
+        if bad or not sealed.get("fields"):
+            errs.append("sealed.fields must list fields of the entity" + (f" (not: {', '.join(bad)})" if bad else ""))
+    for kind, f in (defn.get("scope_field") or {}).items():
+        if kind not in ("opportunity_id", "sourcing_event_id") or f not in seen:
+            errs.append(f"scope_field {kind}: must map opportunity_id or sourcing_event_id to a field")
     if existing:   # a new version may add fields, but not change the type of a field that has data
         old = {x["name"]: x for x in existing.get("fields", [])}
         has_data = get_db().records.count_documents({"record_type": name}, limit=1) > 0
@@ -162,8 +179,21 @@ def load() -> int:
     return n
 
 
+def applied(name: str) -> Optional[dict]:
+    """The definition currently applied for an entity (with its access policy), or None."""
+    ensure_loaded()
+    return _applied.get(name)
+
+
+def applied_all() -> dict[str, dict]:
+    ensure_loaded()
+    return dict(_applied)
+
+
 def ensure_loaded() -> None:
-    """Cheap check so every worker sees entities registered by another."""
+    """Cheap check so every worker sees entities registered by another (and the always-on packs exist)."""
+    from . import packs
+    packs.ensure_core()
     db = get_db()
     names = {d["name"] for d in db.entity_registry.find({"status": "ACTIVE"}, {"name": 1})}
     if names != set(_applied):
@@ -244,11 +274,16 @@ def describe(name: str) -> dict:
                "allowed": allowed.get(f), "synonyms": (extra.get(f) or {}).get("synonyms", [])}
               for f, (k, desc) in ENTITIES[name].items()]
     db = get_db()
-    return {"name": name, "label": (d or {}).get("label") or name.replace("_", " ").capitalize(),
+    from . import access, packs
+    labels = packs.labels()
+    for f in fields:
+        f["label"] = labels["fields"].get(f"{name}.{f['name']}")
+    return {"name": name, "label": labels["entities"].get(name) or (d or {}).get("label") or name.replace("_", " ").capitalize(),
             "description": (d or {}).get("description"), "origin": "core" if name in CORE else "registered",
+            "module": (d or {}).get("module"), "sealed": (d or {}).get("sealed"),
             "domain": governance.domain_of(name, cfg), "pack": (d or {}).get("pack"),
             "version": (d or {}).get("version"), "key": key, "key_mode": (cfg["keys"].get(name) or ("snapshot", []))[0],
-            "fields": fields, "records": db.records.count_documents({"record_type": name}),
+            "fields": fields, "records": db.records.count_documents(access.restrict({"record_type": name})),
             "created_by": (d or {}).get("created_by"), "created_at": (d or {}).get("created_at")}
 
 
@@ -257,18 +292,22 @@ def catalog() -> list[dict]:
     ensure_loaded()
     cfg = governance.config()
     db = get_db()
-    counts = {}
-    for r in db.records.aggregate([{"$group": {"_id": "$record_type", "n": {"$sum": 1}}}]):
-        counts[r["_id"]] = r["n"]
     defs = {d["name"]: d for d in db.entity_registry.find({"status": "ACTIVE"}, {"_id": 0})}
+    from . import access, packs
+    labels = packs.labels()
+    counts = {}            # only what the caller may see, so counts don't leak
+    for r in db.records.aggregate([{"$match": access.read_filter(access.principal())},
+                                   {"$group": {"_id": "$record_type", "n": {"$sum": 1}}}]):
+        counts[r["_id"]] = r["n"]
     out = []
     for name in sorted(ENTITIES):
         if name == "other":
             continue
         d = defs.get(name, {})
-        out.append({"name": name, "label": d.get("label") or name.replace("_", " ").capitalize(),
+        out.append({"name": name, "label": labels["entities"].get(name) or d.get("label") or name.replace("_", " ").capitalize(),
                     "domain": governance.domain_of(name, cfg), "origin": "core" if name in CORE else "registered",
-                    "pack": d.get("pack"), "fields": len(ENTITIES[name]), "records": counts.get(name, 0)})
+                    "pack": d.get("pack"), "module": d.get("module"), "sealed": bool(d.get("sealed")),
+                    "fields": len(ENTITIES[name]), "records": counts.get(name, 0)})
     return out
 
 

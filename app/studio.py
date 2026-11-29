@@ -7,7 +7,7 @@ Flow
    (CSV, sheet, JSON list) becomes a *source object*: its rows are kept in Bronze,
    each column is profiled (type, nulls, distinct values, samples) and the object is
    classified to an entity with alternatives and per-column suggestions.
-2. Decide each column in Mapping Studio: Accept a MAESTRO field (must belong to the
+2. Decide each column in Mapping Studio: Accept a Pioneer field (must belong to the
    object's entity), Ignore it (stays in Bronze only) or keep it as an Extension under
    a named key. Columns left undecided with no match are kept as attributes.
 3. Save & activate a mapping profile. The next file with the same columns is mapped
@@ -20,7 +20,6 @@ Template parsers (PDM tail sheets, machine info) and documents read by the AI ar
 not tabular mappings; they are published directly and listed in the batch as such.
 """
 import contextvars
-import hashlib
 import re
 import uuid
 from collections import Counter
@@ -41,15 +40,15 @@ SAMPLE_ROWS = 12
 
 # object-name hints (file or sheet name) per entity; a match adds to the entity score
 NAME_HINTS = {
-    "supplier": ["supplier", "vendor", "supplynetwork", "suppliernetwork", "network"],
-    "supply_link": ["relationship", "supplylink", "edges", "links", "supplyrelationships"],
-    "country_risk": ["countryrisk", "country"], "transport_lane": ["lane", "route", "transport"],
-    "risk_item": ["riskregister", "risks", "register"], "alert": ["alert"], "scenario": ["scenario"],
-    "data_source": ["sourcecatalog", "datasource", "catalog", "catalogue"],
-    "inventory": ["inventory", "stock", "onhand"], "purchase_order": ["purchaseorder", "openpo", "po"],
-    "forecast": ["forecast", "demand"], "sales_order": ["salesorder", "orders"], "product": ["item", "material", "product"],
-    "shipment": ["shipment", "asn", "delivery"], "bom_line": ["bom", "billofmaterial"], "work_task": ["task", "script"],
-    "fault": ["fault", "squawk"], "sensor_reading": ["telemetry", "sensor", "iot"],
+    "organisation": ["organisation", "organization", "customers", "suppliers", "vendors", "orgs"],
+    "contact": ["contact", "buyers", "people"], "opportunity": ["opportunit", "pipeline", "rfqqueue", "dashboard"],
+    "tender": ["rfq", "tender", "solicitation", "rfp"], "tender_line": ["clin", "rfqlines", "lineitems", "tenderline"],
+    "requirement": ["requirement", "compliance", "shall"], "work_card": ["workcard", "routing"],
+    "work_card_operation": ["operations", "workcardop", "routingop"], "labor_rate": ["laborrate", "labourrate"],
+    "machine_rate": ["machinerate"], "tool_rate": ["toolrate"], "material_item": ["material", "stock", "inventory", "item"],
+    "capability": ["capabilit"], "capacity_slot": ["capacity", "calendar", "load"], "work_center": ["workcenter", "workcentre"],
+    "sourcing_event": ["sourcingevent", "events"], "event_line": ["eventline"], "supplier_bid": ["supplierbid", "responses"],
+    "supplier_bid_line": ["quote", "supplierquote", "bidlines", "pricesheet", "pricing"], "fx_rate": ["fx", "exchangerate"],
 }
 
 
@@ -124,7 +123,7 @@ def _type_fits(field: str, col_type: str) -> bool:
 
 
 def candidates(column: str, col_type: str, entity: str) -> list[dict]:
-    """Ranked MAESTRO fields of `entity` for one source column."""
+    """Ranked Pioneer fields of `entity` for one source column."""
     syn = _synonyms()
     nc, tc = _norm(column), _tokens(column)
     out = []
@@ -239,9 +238,16 @@ def _from_profile(obj_fields: list[dict], profile: dict) -> None:
 
 # ------------------------------------------------------------------ staging
 
-def begin_batch(name: str, user: str, mode: str = "review") -> dict:
+def begin_batch(name: str, user: str, mode: str = "review", data_classification: Optional[str] = None,
+                scope: Optional[dict] = None, seal: Optional[str] = None) -> dict:
+    """A batch carries what the uploader declared for its data: classification, need-to-know
+    scope ({"opportunity_id"} or {"sourcing_event_id"}) and, for supplier responses, the seal
+    (the sourcing event the responses belong to: sealed until its opening)."""
+    from . import access
     b = {"_id": uuid.uuid4().hex, "name": name, "created_at": now(), "created_by": user or "unknown",
-         "mode": mode, "files": [], "status": "DISCOVERING"}
+         "mode": mode, "files": [], "status": "DISCOVERING",
+         "data_classification": access.normalise(data_classification),
+         "scope": {k: v for k, v in (scope or {}).items() if v}, "seal": seal or None}
     get_db().ingest_batches.insert_one(b)
     return b
 
@@ -251,7 +257,7 @@ def stage_rows(rows: list[dict], columns: list[str], *, source_id: str, source_t
     """Called by the pipeline for every table while a batch is being staged."""
     st = STAGING.get()
     db = get_db()
-    from .pipeline import fingerprint
+    from .pipeline import fingerprint, load_context
     fp = fingerprint(columns)
     fname, sheet = meta.get("file") or source_id, meta.get("sheet")
     key = object_key(fname, sheet)
@@ -259,7 +265,8 @@ def stage_rows(rows: list[dict], columns: list[str], *, source_id: str, source_t
     obj = {"_id": uuid.uuid4().hex, "batch_id": st["batch_id"], "source_id": source_id, "source_type": source_type,
            "file": fname, "sheet": sheet, "name": (sheet and f"{fname} · {sheet}") or fname, "object_key": key,
            "fingerprint": fp, "rows": len(rows), "columns": len(columns), "meta": meta, "context": context,
-           "created_at": now(), "fields": fields, "drift": None, "profile_id": None, "published": None}
+           "created_at": now(), "fields": fields, "drift": None, "profile_id": None, "published": None,
+           "load": {k: v for k, v in load_context().items()}}
     prof = active_profile(fp)
     if prof:
         obj.update({"entity": prof["entity"], "confidence": 100, "alternatives": [], "profile_id": prof["_id"],
@@ -317,7 +324,7 @@ def _gate(obj: dict) -> list[str]:
         reasons.append(f"{len(pending)} suggestion(s) to accept or reject: " + ", ".join(pending[:6]))
     dup = [k for k, n in Counter(f["canonical_field"] for f in obj["fields"] if f["status"] in MAPS_TO_FIELD and f["canonical_field"]).items() if n > 1]
     if dup:
-        reasons.append("Same MAESTRO field used twice: " + ", ".join(dup))
+        reasons.append("Same Pioneer field used twice: " + ", ".join(dup))
     if obj.get("drift") and not obj.get("drift_reviewed"):
         reasons.append("Columns changed since the active profile: review and save a new profile version")
     return reasons
@@ -337,6 +344,14 @@ def _save(obj: dict) -> dict:
     return obj
 
 
+def rows_decision(obj: dict):
+    from . import access
+    ent = obj.get("entity") or ""
+    spec = access.sealed_spec(ent)
+    events = get_db().records.distinct(spec["by"], {"object_id": obj["_id"]}) if spec else []
+    return access.batch_rows_visible(obj.get("load") or {}, ent, events)
+
+
 def get_object(object_id: str) -> dict:
     obj = get_db().source_objects.find_one({"_id": object_id})
     if not obj:
@@ -345,8 +360,15 @@ def get_object(object_id: str) -> dict:
 
 
 def object_view(object_id: str) -> dict:
+    """One source object for Mapping Studio. Sample values are shown only if the caller may see
+    the batch's rows (classification, scope, and for supplier responses the seal)."""
     obj = get_object(object_id)
-    rows = [r["row"] for r in get_db().staged_rows.find({"object_id": object_id}).sort("i", 1).limit(SAMPLE_ROWS)]
+    dec = rows_decision(obj)
+    if not dec.allow:
+        obj = {**obj, "fields": [{**f, "samples": []} for f in obj["fields"]], "withheld": dec.reason}
+        rows = []
+    else:
+        rows = [r["row"] for r in get_db().staged_rows.find({"object_id": object_id}).sort("i", 1).limit(SAMPLE_ROWS)]
     ent = obj.get("entity") or "other"
     req = required_fields(ent)
     mapped = {f["canonical_field"] for f in obj["fields"] if f["status"] in MAPS_TO_FIELD and f["canonical_field"]}
@@ -431,7 +453,7 @@ def field_action(object_id: str, column: str, action: str, user: str, canonical_
     if action == ACCEPTED:
         target = canonical_field or f.get("canonical_field")
         if not target:
-            raise ValueError("Choose a MAESTRO field to accept")
+            raise ValueError("Choose a Pioneer field to accept")
         if target not in ENTITIES.get(entity, {}):
             raise ValueError(f"{target} is not a field of {entity}")
         clash = next((x["name"] for x in obj["fields"] if x is not f and x["status"] in MAPS_TO_FIELD and x["canonical_field"] == target), None)
@@ -445,7 +467,7 @@ def field_action(object_id: str, column: str, action: str, user: str, canonical_
         if not key:
             raise ValueError("Extension key is required")
         if key in ENTITIES.get(entity, {}):
-            raise ValueError(f"{key} is a MAESTRO field of {entity}: accept it instead")
+            raise ValueError(f"{key} is a Pioneer field of {entity}: accept it instead")
         f.update({"canonical_field": None, "status": EXTENSION, "confidence": 100, "extension_key": key})
     else:   # RESET to the suggestion
         p = (f.get("candidates") or [None])[0]
@@ -543,7 +565,7 @@ def publish_object(object_id: str, user: str, run_id: Optional[str] = None) -> d
     for r in recs:
         r["object_id"] = object_id
     res = store(recs, rows, obj["source_id"], obj["source_type"],
-                {**obj["meta"], "record_type": obj["entity"], "mapping": mapping, "object_id": object_id,
+                {**(obj.get("load") or {}), **obj["meta"], "record_type": obj["entity"], "mapping": mapping, "object_id": object_id,
                  "profile_id": obj.get("profile_id"), "publish_run": run_id, "published_by": user})
     db = get_db()
     layers = Counter(r.get("layer", "silver") for r in db.records.find({"batch_id": res["batch_id"]}, {"layer": 1}))
@@ -640,15 +662,6 @@ def publish_batch(batch_id: str, user: str, only: Optional[list[str]] = None) ->
               ". Certification is a named owner's decision in Governance.", products=cert)
         stage("PUBLISH", "PASSED" if ok else "SKIPPED",
               f"{len(ok)} object(s) published to Silver; Gold = grade A/B, current, not quarantined")
-        risk_note, risk_status = "No supply data in this batch", "SKIPPED"
-        if affected & {"supplier", "purchase_order", "inventory", "forecast", "sales_order", "supply_link",
-                       "risk_item", "alert", "scenario", "country_risk", "transport_lane", "product"}:
-            from . import supply_risk
-            ov = supply_risk.overview()
-            k = ov["kpis"]
-            risk_status = "PASSED"
-            risk_note = f"Supply risk refreshed: {k['suppliers']} suppliers, {k['high'] + k['critical']} high or critical, {k['low_cover']} items under 14 days of cover"
-        stage("RISK", risk_status, risk_note)
         run["status"] = "COMPLETED" if ok and not blocked and not failed else "PARTIAL" if ok else "FAILED"
         run["records"] = recs
     except Exception as e:

@@ -1,5 +1,9 @@
 """Remote connectors: REST APIs, ERP systems (OData / REST) and IoT (HTTP push, MQTT).
 
+In Pioneer the API pull is used (e.g. rates, material and capacity from ERP); the IoT / MQTT
+parts are kept from Maestro-SC but have no route yet (DESIGN.md section 2). Loads made outside
+a request (MQTT) have no declared classification, so the AI gate refuses them and rules map them.
+
 ERP coverage: SAP S/4HANA and Microsoft Dynamics 365 expose OData; Oracle
 Fusion, NetSuite, Odoo, Infor and most WMS/TMS expose REST/JSON. Both shapes
 go through `pull_api`, which follows OData/REST paging and lets the AI map the
@@ -61,7 +65,7 @@ def ingest_iot(source_id: str, payload) -> dict:
     """HTTP push from devices/gateways. Accepts one reading or a list."""
     readings = payload if isinstance(payload, list) else find_records(payload)
     return ingest_rows(flatten(readings), source_id=source_id, source_type="iot",
-                       record_type_hint="sensor_reading", meta={"transport": "http"})
+                       record_type_hint=None, meta={"transport": "http"})
 
 
 class MqttSubscriber:
@@ -99,7 +103,7 @@ class MqttSubscriber:
         batch, self.buffer = self.buffer, []
         if batch:
             ingest_rows(flatten(batch), source_id=self.source_id, source_type="iot",
-                        record_type_hint="sensor_reading", meta={"transport": "mqtt"})
+                        record_type_hint=None, meta={"transport": "mqtt"})
 
     def start(self):
         self.client.loop_start()

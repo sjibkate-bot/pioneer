@@ -9,7 +9,12 @@ kind of data is queryable as soon as it is loaded, with no new backend code.
 * record(id)              one record with its trust score and lineage back to the source row
 
 Rows are flat: canonical fields, then extension / attribute values as "ext.<key>", then
-"_meta" (id, source, grade, score, layer, loaded at). Dates are ISO strings.
+"_meta" (id, source, grade, score, layer, loaded at, classification, scope, version, redacted).
+Dates are ISO strings.
+
+Every read goes through access.py: the query is narrowed to what the caller may see (module,
+classification, need-to-know scope), rows are redacted for sealed bids, and a query that
+filters, sorts, groups or aggregates on a sealed field only sees unsealed records.
 """
 import re
 from collections import Counter, defaultdict
@@ -18,6 +23,7 @@ from typing import Any, Optional
 
 from bson import ObjectId
 
+from . import access
 from .db import get_db
 from .models import DATE_FIELDS, ENTITIES, NUMERIC_FIELDS
 
@@ -101,16 +107,31 @@ def flat(r: dict, fields: dict) -> dict:
     t = r.get("trust") or {}
     row["_meta"] = {"id": str(r["_id"]), "source_id": r.get("source_id"), "layer": r.get("layer", "silver"),
                     "grade": t.get("grade"), "score": t.get("score"), "loaded_at": _iso(r.get("ingested_at")),
-                    "batch_id": r.get("batch_id")}
+                    "batch_id": r.get("batch_id"), "classification": r.get("classification") or access.DEFAULT_CLASSIFICATION,
+                    "scope": r.get("scope") or {}, "version": r.get("version"), "redacted": r.get("_redacted")}
     return row
+
+
+def _guarded(entity: str, query: dict, referenced) -> dict:
+    """The caller's view of `query`: access filter, plus the sealed-field guard."""
+    parts = [query, access.read_filter(access.principal())]
+    g = access.sealed_query_guard(entity, [x for x in referenced if x])
+    if g:
+        parts.append(g)
+    return {"$and": parts}
+
+
+def _filter_fields(filters: Optional[dict]) -> list[str]:
+    return [k.partition("__")[0] for k in (filters or {})]
 
 
 def records(entity: str, *, filters: Optional[dict] = None, q: Optional[str] = None, sort: Optional[str] = None,
             page: int = 1, page_size: int = 50, layer: str = "gold", fields: Optional[list[str]] = None) -> dict:
     ef = _entity(entity)
     query = {**_base_query(entity, layer), **(parse_filters(entity, filters) if filters else {})}
-    if q:   # free text over text fields
-        tf = [f for f in ef if f not in NUMERIC_FIELDS and f not in DATE_FIELDS]
+    sealed = set((access.sealed_spec(entity) or {}).get("fields") or [])
+    if q:   # free text over text fields (never over sealed fields)
+        tf = [f for f in ef if f not in NUMERIC_FIELDS and f not in DATE_FIELDS and f not in sealed]
         query["$or"] = [{f: {"$regex": re.escape(q), "$options": "i"}} for f in tf] or [{"_id": None}]
     page, page_size = max(1, page), max(1, min(page_size, MAX_PAGE))
     order = []
@@ -122,11 +143,12 @@ def records(entity: str, *, filters: Optional[dict] = None, q: Optional[str] = N
                 raise ValueError(f"cannot sort by {fld}")
             order.append(("attributes." + fld[4:] if fld.startswith("ext.") else fld, -1 if part.startswith("-") else 1))
     db = get_db()
+    query = _guarded(entity, query, _filter_fields(filters) + [o[0].replace("attributes.", "ext.") for o in order])
     cur = db.records.find(query)
     if order:
         cur = cur.sort(order)
     total = db.records.count_documents(query)
-    rows = [flat(r, ef) for r in cur.skip((page - 1) * page_size).limit(page_size)]
+    rows = [flat(r, ef) for r in access.visible(cur.skip((page - 1) * page_size).limit(page_size))]
     if fields:
         keep = set(fields) | {"_meta"}
         rows = [{k: v for k, v in r.items() if k in keep} for r in rows]
@@ -137,7 +159,7 @@ def records(entity: str, *, filters: Optional[dict] = None, q: Optional[str] = N
 def summary(entity: str, layer: str = "gold") -> dict:
     """Per-field profile: filled %, distinct count, numeric min/max/avg, date range, top values."""
     ef = _entity(entity)
-    docs = list(get_db().records.find(_base_query(entity, layer), {f: 1 for f in ef} | {"attributes": 1, "trust": 1}))
+    docs = access.visible(get_db().records.find(_guarded(entity, _base_query(entity, layer), [])))
     n = len(docs)
     out = []
     for f, (kind, desc) in ef.items():
@@ -186,9 +208,10 @@ def aggregate(entity: str, *, group_by: Optional[list[str]] = None, metric: str 
     if date_field and date_field not in DATE_FIELDS:
         raise ValueError(f"{date_field} is not a date field")
     query = {**_base_query(entity, layer), **(parse_filters(entity, filters) if filters else {})}
+    query = _guarded(entity, query, _filter_fields(filters) + group_by + [field, date_field])
     get = lambda d, k: (d.get("attributes") or {}).get(k[4:]) if k.startswith("ext.") else d.get(k)
     acc: dict[tuple, list] = defaultdict(list)
-    for d in get_db().records.find(query):
+    for d in access.visible(get_db().records.find(query)):
         key = tuple(str(get(d, g)) if get(d, g) is not None else None for g in group_by)
         if bucket:
             dv = d.get(date_field)
@@ -223,6 +246,10 @@ def record(rid: str) -> dict:
     r = get_db().records.find_one({"_id": oid})
     if not r:
         raise KeyError(rid)
+    seen = access.visible([r])
+    if not seen:             # not allowed: indistinguishable from not found
+        raise KeyError(rid)
+    r = seen[0]
     out = flat(r, ENTITIES.get(r["record_type"], {}))
     out["_entity"] = r["record_type"]
     out["_trust"] = r.get("trust")

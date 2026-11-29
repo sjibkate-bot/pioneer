@@ -1,8 +1,15 @@
-"""Ingestion pipeline: raw payload -> AI mapping/extraction -> canonical records -> MongoDB."""
+"""Ingestion pipeline: raw payload -> AI mapping/extraction -> canonical records -> MongoDB.
+
+Pioneer additions: every stored record carries classification, scope, version, lineage and
+retention (DESIGN.md section 3). They come from the load context (what the person uploading
+declared for the batch: classification, opportunity / sourcing event scope, seal) and from the
+entity's own policy in its pack (scope_field). A record's classification is the highest of the
+batch's and any it already had.
+"""
+import contextvars
 import hashlib
 import logging
 import math
-import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Iterable, Optional
@@ -16,7 +23,13 @@ from .models import DATE_FIELDS, ENTITIES, NUMERIC_FIELDS, MappingResult, now
 
 log = logging.getLogger(__name__)
 SAMPLE_ROWS = 8
-TAIL_WITH_SUFFIX = re.compile(r"^\s*(\d{2}-\d{4,5})\s*(\(?[A-Za-z]{1,3}\)?)?\s*$")
+
+# what the person loading the data declared: {"data_classification", "scope", "seal", "document"}
+LOAD: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar("load_context", default=None)
+
+
+def load_context() -> dict:
+    return dict(LOAD.get() or {})
 
 
 def _clean(v: Any) -> Any:
@@ -86,13 +99,6 @@ def build_record(record_type: str, source_id: str, source_type: str,
     rec = {"record_type": record_type, "source_id": source_id, "source_type": source_type,
            "attributes": attributes or {}, "ingested_at": now()}
     cleaning = []
-    aid = _clean(fields.get("asset_id"))
-    if isinstance(aid, str):
-        m = TAIL_WITH_SUFFIX.match(aid)
-        if m and m.group(2):
-            fields = {**fields, "asset_id": m.group(1)}
-            rec["attributes"]["asset_suffix"] = m.group(2).strip(" ()")
-            cleaning.append({"field": "asset_id", "raw": aid, "issue": "tail number standardised"})
     for f, v in fields.items():
         rec[f] = coerce(f, v)
         raw = _clean(v)
@@ -155,10 +161,39 @@ def _row_to_record(row: dict, mapping: MappingResult, source_id: str, source_typ
     return build_record(mapping.record_type, source_id, source_type, fields, attrs)
 
 
+def _govern_fields(records: list[dict], meta: dict, batch_id: str, raw: Any) -> None:
+    """classification, scope, version, lineage, retention on every record (DESIGN.md section 3)."""
+    from . import access, registry
+    cls = access.normalise(meta.get("data_classification"))
+    batch_scope = {k: v for k, v in (meta.get("scope") or {}).items() if v}
+    doc = meta.get("document") or {}
+    for i, r in enumerate(records):
+        defn = registry.applied(r["record_type"]) or {}
+        r["classification"] = access.highest(cls, r.get("classification"))
+        scope = dict(batch_scope)
+        for kind, fld in (defn.get("scope_field") or {}).items():
+            if r.get(fld) not in (None, ""):
+                scope[kind] = str(r[fld])
+        r["scope"] = scope
+        if not isinstance(r.get("version"), (int, float)):
+            r["version"] = 1
+        r.setdefault("supersedes", None)
+        lin = [{"entity": "bronze_table", "id": batch_id, "version": None,
+                "locator": f"row {i + 1}" if isinstance(raw, list) else (meta.get("sheet") or meta.get("page") or "document")}]
+        if doc.get("sha256"):
+            lin.append({"entity": "document", "id": doc["sha256"], "version": None,
+                        "locator": " · ".join(str(x) for x in (meta.get("sheet"), meta.get("page") and f"page {meta['page']}") if x) or None})
+        r["lineage"] = lin
+        r.setdefault("retention", {"rule": meta.get("retention_rule"), "dispose_after": None})
+
+
 def store(records: list[dict], raw: Any, source_id: str, source_type: str, meta: dict,
           replace_keys: Optional[list[dict]] = None) -> dict:
     """Persist a batch. `replace_keys` deletes older versions first (for snapshot-style sources)."""
     db = get_db()
+    meta = {**load_context(), **meta}
+    from . import access
+    meta["data_classification"] = access.normalise(meta.get("data_classification"))
     batch_id = uuid.uuid4().hex
     payload_hash = hashlib.sha256(repr(raw).encode()).hexdigest()
     rows_received = len(raw) if isinstance(raw, list) else len(records)
@@ -172,6 +207,7 @@ def store(records: list[dict], raw: Any, source_id: str, source_type: str, meta:
         records = []
     for q in replace_keys or []:
         db.records.delete_many(q)
+    _govern_fields(records, meta, batch_id, raw)
     for i, r in enumerate(records):
         r["batch_id"] = batch_id
         r["row_hash"] = hashlib.sha256(f"{payload_hash}:{i}".encode()).hexdigest()[:16]
@@ -185,7 +221,8 @@ def store(records: list[dict], raw: Any, source_id: str, source_type: str, meta:
     if records:
         from . import governance
         governance.run({r["record_type"] for r in records})
-    out = {"batch_id": batch_id, "records": len(records), **meta}
+    out = {"batch_id": batch_id, "records": len(records),
+           **{k: v for k, v in meta.items() if k not in ("document", "scope")}}
     if blocked:
         out.update({"blocked": rows_received, "note": f"blocked at Gate 1: {gate1['reason']}"})
     return out
@@ -232,24 +269,26 @@ def ingest_dataframe(df: pd.DataFrame, **kw) -> dict:
 
 def ingest_document(*, source_id: str, source_type: str, text: Optional[str] = None,
                     pdf_bytes: Optional[bytes] = None, filename: str = "") -> dict:
+    """Unstructured document -> records via the AI (behind the classification gate).
+    Raises AIError when the AI is not available or refuses; callers fall back to rules."""
     provider = get_provider()
+    if provider.name == "rules":
+        raise AIError("AI not configured")
     extraction = provider.extract_document(text=text, pdf_bytes=pdf_bytes, filename=filename)
     doc_attrs = {"document": filename, "document_kind": extraction.document_kind}
     records = []
     for r in extraction.records:
-        d = r.model_dump()
-        rt = d.pop("record_type")
-        rt = rt if rt in ENTITIES else "other"
-        records.append(build_record(rt, source_id, source_type,
-                                    {k: v for k, v in d.items() if v is not None}, dict(doc_attrs)))
-    for a in extraction.assets:
-        d = a.model_dump()
-        fields = {"asset_id": d.pop("asset_id"), "location": d.pop("location"),
-                  "status": d.get("current_gate")}
-        records.append(build_record("asset_status", source_id, source_type, fields,
-                                    {**doc_attrs, "board": d}))
+        rt = r.record_type if r.record_type in ENTITIES else "other"
+        fields = {v.field: v.value for v in r.values if v.value is not None and v.field in ENTITIES.get(rt, {})}
+        extra = {v.field: v.value for v in r.values if v.value is not None and v.field not in ENTITIES.get(rt, {})}
+        records.append(build_record(rt, source_id, source_type, fields, {**doc_attrs, **extra}))
     raw = {"filename": filename, "text": text[:20000] if text else None,
            "pdf_sha256": hashlib.sha256(pdf_bytes).hexdigest() if pdf_bytes else None}
     return store(records, raw, source_id, source_type,
-                 {"document_kind": extraction.document_kind, "provider": provider.name,
-                  "assets": len(extraction.assets)})
+                 {"document_kind": extraction.document_kind, "provider": provider.name})
+
+
+def store_document_only(*, source_id: str, source_type: str, filename: str, text: Optional[str], reason: str) -> dict:
+    """Keep a document in Bronze with no records (rules-only path: AI not used or refused)."""
+    raw = {"filename": filename, "text": text[:20000] if text else None}
+    return store([], raw, source_id, source_type, {"file": filename, "note": f"kept in Bronze only: {reason}"})

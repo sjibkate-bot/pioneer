@@ -1,16 +1,14 @@
-"""Alert Center: one list of alerts for every industry, worked like a queue.
+"""Alert Center: one list of alerts, worked like a queue (copied from Maestro-SC).
 
 Alerts are computed from the governed data each time they are read, so they always match the
 screens. What people do with an alert (acknowledge, assign, resolve) is kept by the alert's key
-in `alert_state`, with an audit entry for every change. Sources:
+in `alert_state`, with an audit entry for every change. Sources in Phase 1:
 
-  Supplier alert  alerts loaded from files (entity "alert"), not closed
-  Stock           items whose days of cover are below the thresholds, or below reorder point
-  Delivery        open purchase-order lines past their promised date, per supplier
-  Supplier risk   suppliers rated at a level the admin chose (Critical by default), sanctions matches
-  Risk feed       public-feed signals (hazards, unrest) for countries where suppliers sit
   Data quality    open quarantine by entity, drift, Gold products that went stale or need recertifying
-  Fleet & depot   faults, telemetry breaches, AMREP and gate overruns (aircraft data)
+  AI safeguards   AI calls refused by the classification gate in the last 7 days
+
+The bid rules (deadlines, late stages, quote validity, awaiting approval) replace Maestro's
+supply and fleet rules in Phase 4 (DESIGN.md section 11).
 
 Notifications (optional): new alerts at the chosen levels are posted to a Teams or Slack
 incoming webhook (ALERT_WEBHOOK_URL) and/or emailed (SMTP_HOST, ALERT_EMAIL_TO, ...).
@@ -32,12 +30,10 @@ log = logging.getLogger(__name__)
 LEVELS = ("critical", "warning", "info")
 STATUSES = ("NEW", "ACKNOWLEDGED", "RESOLVED")
 CATEGORIES = {  # category -> module that may see it
-    "Supplier alert": "supply", "Stock": "supply", "Delivery": "supply", "Supplier risk": "supply",
-    "Risk feed": "supply", "Data quality": "governance", "Fleet & depot": "fleet",
+    "Data quality": "governance", "AI safeguards": "governance",
 }
 DEFAULT_RULES = {
-    "cover_critical_days": 7, "cover_warning_days": 14, "late_po_grace_days": 0,
-    "supplier_levels": ["Critical"], "notify_levels": ["critical"],
+    "notify_levels": ["critical"],
     "categories": {c: True for c in CATEGORIES},
 }
 
@@ -58,17 +54,6 @@ def set_rules(changes: dict, user: str) -> dict:
         raise ValueError(f"Unknown alert rule: {', '.join(bad)}")
     cur = rules()
     new = {**cur, **changes}
-    for k in ("cover_critical_days", "cover_warning_days", "late_po_grace_days"):
-        try:
-            new[k] = float(new[k])
-        except (TypeError, ValueError):
-            raise ValueError(f"{k} must be a number")
-        if new[k] < 0:
-            raise ValueError(f"{k} can't be negative")
-    if new["cover_critical_days"] > new["cover_warning_days"]:
-        raise ValueError("Critical cover must be no more than warning cover")
-    if not set(new["supplier_levels"]) <= {"Critical", "High", "Moderate"}:
-        raise ValueError("supplier_levels: choose from Critical, High, Moderate")
     if not set(new["notify_levels"]) <= set(LEVELS):
         raise ValueError("notify_levels: choose from critical, warning, info")
     if set(new["categories"]) - set(CATEGORIES) or not all(isinstance(v, bool) for v in new["categories"].values()):
@@ -87,79 +72,6 @@ def _key(*parts) -> str:
 def _a(key, level, category, subject, text, source, link=None, when=None) -> dict:
     return {"key": key, "level": level, "category": category, "subject": subject, "text": text,
             "source": source, "link": link, "when": when}
-
-
-def _supply(r: dict) -> list[dict]:
-    from urllib.parse import quote
-    from . import supply_risk as sr
-    out = []
-    m = sr.build()
-    sup_by_ref = m["suppliers"]
-    name = lambda code: (sup_by_ref.get(m["ref"].get(sr._key(code), sr._key(code))) or {}).get("supplier") or code
-    slink = lambda n: f"/supply#suppliers/{quote(n)}"
-    cats = r["categories"]
-    if cats["Supplier alert"]:
-        sev = {"critical": "critical", "high": "warning", "medium": "warning", "low": "info"}
-        for a in sr._gold("alert"):
-            if (a.get("status") or "new").lower() in ("closed", "resolved"):
-                continue
-            who = name(a.get("node")) if a.get("node") else None
-            out.append(_a(_key("file", a.get("alert_id") or a.get("text")), sev.get((a.get("alert_severity") or "").lower(), "warning"),
-                          "Supplier alert", who, a.get("text") or "", a.get("source") or "Loaded alert",
-                          slink(who) if who else "/supply#signals", a.get("ingested_at")))
-    if cats["Stock"]:
-        for it in m["items"].values():
-            c = it.get("days_cover")
-            desc = f" ({it['description']})" if it.get("description") else ""
-            if c is not None and c < r["cover_critical_days"]:
-                lvl = "critical"
-            elif c is not None and c < r["cover_warning_days"]:
-                lvl = "warning"
-            elif it.get("below_reorder"):
-                lvl = "info"
-            else:
-                continue
-            text = (f"{c:.1f} days of cover left" if c is not None else "Below reorder point") + \
-                   (f"; sole source {', '.join(it['suppliers'])}" if it.get("sole_sourced") and it.get("suppliers") else "") + \
-                   (f"; runs out {it['stockout_date']:%d %b %Y}" if it.get("stockout_date") and hasattr(it["stockout_date"], "strftime") else "")
-            out.append(_a(_key("cover", it["sku"]), lvl, "Stock", f"{it['sku']}{desc}", text, "Stock coverage", "/supply#coverage"))
-    if cats["Delivery"]:
-        today = sr._today()
-        grace = r["late_po_grace_days"]
-        late = {}
-        for p in sr._gold("purchase_order"):
-            pr = sr._naive(p.get("promised_date"))
-            if pr and not p.get("delivered_date") and (today - pr).days > grace:
-                s = late.setdefault(name(p.get("supplier")) if p.get("supplier") else "Unknown supplier", {"lines": 0, "worst": 0})
-                s["lines"] += 1
-                s["worst"] = max(s["worst"], (today - pr).days)
-        for s, v in late.items():
-            out.append(_a(_key("late", s), "critical" if v["worst"] > 14 else "warning", "Delivery", s,
-                          f"{v['lines']} open order line(s) past promised date, worst {v['worst']} days late",
-                          "Purchase orders", "/supply#delivery"))
-    for s in m["suppliers"].values():
-        if cats["Supplier risk"] and s["rating_class"]["label"] in r["supplier_levels"]:
-            out.append(_a(_key("rating", s["supplier"]), "critical" if s["rating_class"]["label"] == "Critical" else "warning",
-                          "Supplier risk", s["supplier"], f"Rated {s['rating_class']['label']} ({s['rating']}/25)",
-                          "Supplier risk rating", slink(s["supplier"])))
-        if cats["Supplier risk"] and s.get("sanctions_match"):
-            out.append(_a(_key("sanctions", s["supplier"]), "critical", "Supplier risk", s["supplier"],
-                          "Possible sanctions-list match: check before the next order", "Sanctions screening", slink(s["supplier"])))
-    if cats["Risk feed"]:
-        try:
-            sv = sr.signals_view()
-        except Exception:                      # feeds not loaded yet: no feed alerts
-            sv = {"countries": []}
-        for c in sv["countries"]:
-            for sg in c.get("signals") or []:
-                sev = sg.get("severity") or 0
-                if sg.get("category") not in ("hazard", "unrest") or sev < 60:   # events, not standing indices
-                    continue
-                out.append(_a(_key("feed", c["iso3"], sg.get("title")), "critical" if sev >= 80 else "warning",
-                              "Risk feed", f"{c['country']}: {', '.join(c['suppliers'][:3])}{'…' if len(c['suppliers']) > 3 else ''}",
-                              sg.get("title") or "External signal", sg.get("source") or "Risk feed",
-                              "/supply#signals", sg.get("event_date")))
-    return out
 
 
 def _governance(r: dict) -> list[dict]:
@@ -188,13 +100,20 @@ def _governance(r: dict) -> list[dict]:
     return out
 
 
-def _fleet(r: dict) -> list[dict]:
-    from urllib.parse import quote
-    from . import pdm
-    if not r["categories"]["Fleet & depot"]:
+def _ai(r: dict) -> list[dict]:
+    from datetime import timedelta
+    if not r["categories"]["AI safeguards"]:
         return []
-    return [_a(_key("fleet", i["source"], i["asset_id"], i["text"]), i["level"], "Fleet & depot", i["asset_id"], i["text"], i["source"],
-               f"/maestro#fleet/{quote(str(i['asset_id']))}", i.get("when")) for i in pdm.alerts()["items"]]
+    since = now() - timedelta(days=7)
+    out = []
+    by = {}
+    for c in get_db().ai_calls.find({"status": "REFUSED", "at": {"$gte": since}}, {"purpose": 1, "reason": 1, "at": 1}):
+        by.setdefault(c.get("purpose") or "AI call", []).append(c)
+    for purpose, cs in by.items():
+        out.append(_a(_key("ai_refused", purpose), "info", "AI safeguards", purpose,
+                      f"{len(cs)} AI call(s) refused by the classification gate in 7 days; the rules-only path was used "
+                      f"(latest: {cs[-1].get('reason')})", "AI call log", "/governance#ai", cs[-1].get("at")))
+    return out
 
 
 _cache: dict = {}
@@ -206,7 +125,8 @@ def _version() -> tuple:
     last = db.records.find_one({}, {"ingested_at": 1}, sort=[("ingested_at", -1)]) or {}
     rule = db.settings.find_one({"_id": "alert_rules"}, {"at": 1}) or {}
     return (db.records.count_documents({}), str(last.get("ingested_at")), db.quarantine.count_documents({"status": "open"}),
-            db.drift.count_documents({}), str(rule.get("at")), db.certifications.count_documents({}), int(time.time() // 300))
+            db.drift.count_documents({}), str(rule.get("at")), db.certifications.count_documents({}),
+            db.ai_calls.count_documents({"status": "REFUSED"}), int(time.time() // 300))
 
 
 def collect() -> list[dict]:
@@ -221,7 +141,7 @@ def collect() -> list[dict]:
 def _collect() -> list[dict]:
     r = rules()
     items = []
-    for f in (_supply, _governance, _fleet):
+    for f in (_governance, _ai):
         try:
             items += f(r)
         except Exception as e:                  # one broken source must not hide the others
@@ -239,8 +159,7 @@ def _collect() -> list[dict]:
 def _visible(cat: str, modules: Optional[list]) -> bool:
     if modules is None:
         return True
-    need = CATEGORIES.get(cat)
-    return need in modules or (need == "fleet" and "depot" in modules)
+    return CATEGORIES.get(cat) in modules
 
 
 def listing(modules: Optional[list] = None, status: Optional[str] = None, level: Optional[str] = None,
@@ -314,14 +233,14 @@ def channels() -> dict:
 
 
 def _message(items: list[dict]) -> str:
-    base = os.getenv("MAESTRO_PUBLIC_URL", "").rstrip("/")
-    lines = [f"Maestro-SC: {len(items)} new alert(s)"]
+    base = os.getenv("PIONEER_PUBLIC_URL", "").rstrip("/")
+    lines = [f"Pioneer: {len(items)} new alert(s)"]
     for a in items[:20]:
         lines.append(f"- [{a['level'].upper()}] {a['category']} · {a['subject']}: {a['text']}")
     if len(items) > 20:
         lines.append(f"…and {len(items) - 20} more")
     if base:
-        lines.append(f"Open the Alert Center: {base}/maestro#alerts")
+        lines.append(f"Open the Alert Center: {base}/governance#alerts")
     return "\n".join(lines)
 
 
@@ -339,7 +258,7 @@ def _send(text: str) -> dict:
         try:
             msg = EmailMessage()
             msg["Subject"] = text.splitlines()[0]
-            msg["From"] = os.getenv("ALERT_EMAIL_FROM", "maestro-sc@localhost")
+            msg["From"] = os.getenv("ALERT_EMAIL_FROM", "pioneer@localhost")
             msg["To"] = os.getenv("ALERT_EMAIL_TO")
             msg.set_content(text)
             with smtplib.SMTP(os.getenv("SMTP_HOST"), int(os.getenv("SMTP_PORT", "587")), timeout=20) as s:
@@ -359,7 +278,7 @@ def notify(test: bool = False) -> dict:
     if not any(channels().values()):
         return {"sent": {}, "alerts": 0, "detail": "No channel configured: set ALERT_WEBHOOK_URL or SMTP_HOST + ALERT_EMAIL_TO"}
     if test:
-        return {"sent": _send("Maestro-SC test alert: notifications are working."), "alerts": 0}
+        return {"sent": _send("Pioneer test alert: notifications are working."), "alerts": 0}
     db = get_db()
     lv = set(rules()["notify_levels"])
     told = {s["_id"] for s in db.alert_state.find({"notified_at": {"$ne": None}}, {"_id": 1})}

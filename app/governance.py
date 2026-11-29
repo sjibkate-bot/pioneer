@@ -17,9 +17,8 @@ Thresholds, weights and roles are proposals until a governance council ratifies 
 so they live in an editable config document.
 """
 import copy
-import re
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from statistics import mean, pstdev
 from typing import Any, Optional
 
@@ -28,6 +27,8 @@ from .models import ENTITIES, NUMERIC_FIELDS, now
 
 # ---------------------------------------------------------------- configuration
 
+# Entities, their required fields, keys, allowed values and freshness come from the packs
+# (registry.merge_governance); the domains and data products below group them.
 DEFAULT_CONFIG: dict[str, Any] = {
     "version": 1,
     "weights": {"completeness": 20, "validity": 20, "timeliness": 20,
@@ -37,139 +38,54 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "quarantine_sla_days": 5,
     "drift_threshold_pct": 25,
     "gold_target_pct": 95,
-    "asset_id_pattern": r"^\d{2}-\d{4,5}$",
     "domains": {
-        "depot": {"entities": ["asset_flow", "gate_event", "gate_plan", "production_schedule", "production_summary", "issue",
-                               "bom_line", "work_task"],
-                  "owner": "Operations Manager", "steward": "Operations Data Steward",
-                  "sensitivity": "Internal"},
-        "fleet": {"entities": ["asset_status", "subsystem_health", "sensor_reading", "fault"],
-                  "owner": "Reliability Lead", "steward": "Maintenance Data Steward",
-                  "sensitivity": "Internal"},
-        "supply": {"entities": ["inventory", "product", "purchase_order", "supplier", "sales_order", "shipment",
-                                "forecast", "supply_link"],
-                   "owner": "Supply Chain Manager", "steward": "Supply Data Steward",
-                   "sensitivity": "Internal"},
-        "risk": {"entities": ["country_risk", "transport_lane", "risk_item", "alert", "scenario", "data_source"],
-                 "owner": "Supply Risk Manager", "steward": "Risk Register Steward", "sensitivity": "Internal"},
-        "external": {"entities": ["risk_signal"], "owner": "Risk Intelligence Lead", "steward": "Risk Data Steward",
-                     "sensitivity": "Public"},
+        "shared": {"entities": ["organisation", "contact", "document", "journal_entry", "fx_rate"],
+                   "owner": "Master Data Owner", "steward": "Master Data Steward", "sensitivity": "Internal"},
+        "facility": {"entities": ["capability", "work_center", "machine", "skill", "tool", "work_card", "work_card_operation",
+                                  "labor_rate", "machine_rate", "tool_rate", "material_item", "capacity_slot"],
+                     "owner": "Facility Operations Manager", "steward": "Engineering Data Steward", "sensitivity": "Internal"},
+        "sell": {"entities": ["opportunity", "tender", "tender_line", "tender_document", "requirement", "requirement_disposition",
+                              "bid", "bid_version", "process_plan_line", "material_line", "cost_element", "price_line", "approval",
+                              "answer", "content_library_item", "bid_template", "submission", "clarification", "competitor",
+                              "outcome", "past_performance"],
+                 "owner": "Bid Manager", "steward": "Bid Data Steward", "sensitivity": "Commercially confidential"},
+        "buy": {"entities": ["sourcing_event", "event_line", "invited_supplier", "supplier_bid", "supplier_bid_line",
+                             "evaluation_criterion", "score", "coi_declaration", "award"],
+                "owner": "Procurement Manager", "steward": "Sourcing Data Steward", "sensitivity": "Commercially confidential"},
     },
-    # required fields; a tuple means "any one of"
-    "required": {
-        "inventory": ["sku", "quantity", "location"],
-        "product": ["sku", "description"],
-        "purchase_order": ["order_id", "supplier", "sku", "quantity", "promised_date"],
-        "sales_order": ["order_id", "sku", "quantity"],
-        "shipment": ["shipment_id", "status", "promised_date"],
-        "supplier": ["supplier"],
-        "sensor_reading": [["asset_id", "device_id"], "value", "timestamp"],
-        "asset_status": ["asset_id", "status", "mc_rate"],
-        "subsystem_health": ["asset_id", "subsystem", "health_score"],
-        "fault": ["asset_id", "fault_code", "severity", "date_logged", "description"],
-        "production_schedule": ["asset_id", "induction_date", "due_date"],
-        "gate_event": ["asset_id", "gate", "goal_days"],
-        "asset_flow": ["asset_id", "start_date", "amrep_date", "as_of"],
-        "gate_plan": ["gate", "wip_plan", "required_days"],
-        "risk_signal": ["signal_id", "source", "category", "risk_score", "title"],
-        "production_summary": ["organization", "weapon_system", "period", "produced", "goal"],
-        "issue": ["organization", "weapon_system", "status", "title"],
-        "bom_line": ["parent", "child", "quantity"],
-        "forecast": ["sku", "quantity", "need_date"],
-        "supply_link": ["upstream", "downstream"],
-        "country_risk": ["country", "risk_index"],
-        "transport_lane": ["lane", "lane_risk_index"],
-        "risk_item": ["risk_id", "title", "likelihood"],
-        "alert": ["alert_id", "text"],
-        "scenario": ["scenario_id", "scenario_name", "duration_days", "supply_loss"],
-        "data_source": ["source_name"],
-        "work_task": ["asset_id", "gate", "skill", "work_package", "task", "planned_days", "status"],
-    },
-    # natural keys; "snapshot" keeps the newest version, "event" removes duplicate copies
-    "keys": {
-        "inventory": ("snapshot", ["sku", "location"]),
-        "product": ("snapshot", ["sku"]),
-        "supplier": ("snapshot", ["supplier"]),
-        "asset_status": ("snapshot", ["asset_id"]),
-        "asset_flow": ("snapshot", ["asset_id"]),
-        "subsystem_health": ("snapshot", ["asset_id", "subsystem"]),
-        "production_schedule": ("snapshot", ["asset_id"]),
-        "gate_plan": ("snapshot", ["gate"]),
-        "purchase_order": ("event", ["order_id", "sku"]),
-        "sales_order": ("event", ["order_id", "sku"]),
-        "shipment": ("event", ["shipment_id"]),
-        "forecast": ("snapshot", ["sku", "location", "need_date"]),
-        "supply_link": ("snapshot", ["upstream", "downstream", "material"]),
-        "country_risk": ("snapshot", ["country"]), "transport_lane": ("snapshot", ["lane"]),
-        "risk_item": ("snapshot", ["risk_id"]), "alert": ("snapshot", ["alert_id"]),
-        "scenario": ("snapshot", ["scenario_id"]), "data_source": ("snapshot", ["source_name"]),
-        "gate_event": ("event", ["asset_id", "gate"]),
-        "fault": ("event", ["asset_id", "fault_code", "date_logged"]),
-        "sensor_reading": ("event", ["asset_id", "device_id", "metric", "timestamp"]),
-        "risk_signal": ("snapshot", ["source", "signal_id"]),
-        "production_summary": ("snapshot", ["organization", "weapon_system", "period"]),
-        "issue": ("snapshot", ["organization", "weapon_system", "title"]),
-        "bom_line": ("snapshot", ["parent", "child"]),
-        "work_task": ("snapshot", ["asset_id", "task_id"]),
-    },
-    # identity fields whose absence is a hard rule (record cannot be placed or matched)
-    "hard_keys": {
-        "inventory": ["sku"], "product": ["sku"], "supplier": ["supplier"], "purchase_order": ["order_id"],
-        "sales_order": ["order_id"], "shipment": ["shipment_id"], "asset_status": ["asset_id"],
-        "asset_flow": ["asset_id"], "subsystem_health": ["asset_id", "subsystem"], "fault": ["asset_id"],
-        "production_schedule": ["asset_id"], "gate_event": ["asset_id", "gate"], "gate_plan": ["gate"],
-        "sensor_reading": [["asset_id", "device_id"]],
-        "risk_signal": ["signal_id", "source"],
-        "production_summary": ["weapon_system", "period"],
-        "issue": ["weapon_system", "title"],
-        "bom_line": ["parent", "child"],
-        "work_task": ["asset_id", "task"],
-        "forecast": ["sku"], "supply_link": ["upstream", "downstream"], "country_risk": ["country"],
-        "transport_lane": ["lane"], "risk_item": ["risk_id"], "alert": ["alert_id"], "scenario": ["scenario_id"],
-        "data_source": ["source_name"],
-    },
+    # required fields; a tuple means "any one of" (pack fields marked required are added)
+    "required": {},
+    # natural keys; "snapshot" keeps the newest version, "event" removes duplicate copies (from the packs)
+    "keys": {},
+    # identity fields whose absence is a hard rule (from the packs' keys)
+    "hard_keys": {},
     # field used for timeliness and how old it may be relative to the newest record of that type
-    "freshness": {
-        "sensor_reading": ["timestamp", 1], "fault": ["date_logged", 90], "asset_flow": ["as_of", 14],
-        "purchase_order": ["order_date", 365], "shipment": ["promised_date", 60],
-        "production_schedule": ["induction_date", 730],
-    },
-    "enums": {
-        "severity": ["Critical", "Major", "Minor", "High", "Medium", "Low", "Warning"],
-        "gate": ["Queue to Pre Dock", "Pre Dock", "Queue to Inspection", "Inspection", "Queue to Repair",
-                 "Repair", "Queue to Restore", "Restore", "Queue to Post Dock", "Post Dock"],
-    },
+    "freshness": {},
+    "enums": {},
     "products": [
-        {"id": "depot_flow", "name": "Process Flow & Gate Performance", "domain": "depot",
-         "description": "Assets or orders moving through process gates (stages), WIP plan and gate history.",
-         "entities": ["asset_flow", "gate_event", "gate_plan"], "freshness_days": 7},
-        {"id": "production_schedule", "name": "Production Schedule", "domain": "depot",
-         "description": "Start, due and finish dates per asset or order.",
-         "entities": ["production_schedule"], "freshness_days": 30},
-        {"id": "fleet_health", "name": "Asset Health & Reliability", "domain": "fleet",
-         "description": "Status, subsystem health, telemetry and faults of assets such as aircraft, machines or vehicles.",
-         "entities": ["asset_status", "subsystem_health", "sensor_reading", "fault"], "freshness_days": 1},
-        {"id": "inventory_position", "name": "Inventory Position", "domain": "supply",
-         "description": "On-hand stock, reorder points and item master.",
-         "entities": ["inventory", "product", "forecast"], "freshness_days": 7},
-        {"id": "supplier_performance", "name": "Supplier Performance", "domain": "supply",
-         "description": "Purchase-order lines, promised vs received, supplier master.",
-         "entities": ["purchase_order", "supplier", "supply_link"], "freshness_days": 7},
-        {"id": "logistics", "name": "Logistics & Shipments", "domain": "supply",
-         "description": "Inbound and outbound shipments against ETA.",
-         "entities": ["shipment", "sales_order"], "freshness_days": 3},
-        {"id": "alc_summary", "name": "Production Summary & Issues", "domain": "depot",
-         "description": "Production against goal, hours and yield, and open issues by organization.",
-         "entities": ["production_summary", "issue"], "freshness_days": 30},
-        {"id": "work_and_bom", "name": "Work Packages & BOM", "domain": "depot",
-         "description": "Work tasks by skill and work package, and the indentured bill of materials.",
-         "entities": ["work_task", "bom_line"], "freshness_days": 7},
-        {"id": "risk_register", "name": "Risk Register & Network", "domain": "risk",
-         "description": "Internal risk register, alerts, scenarios, country and lane risk, supply network links.",
-         "entities": ["risk_item", "alert", "scenario", "country_risk", "transport_lane", "data_source"], "freshness_days": 30},
-        {"id": "risk_signals", "name": "External Risk Signals", "domain": "external",
-         "description": "Sanctions matches, natural hazards, political stability and unrest from public feeds.",
-         "entities": ["risk_signal"], "freshness_days": 2},
+        {"id": "reference_data", "name": "Organisations & Reference Data", "domain": "shared",
+         "description": "Customers, suppliers, agencies, our facilities, contacts, documents and FX rates.",
+         "entities": ["organisation", "contact", "document", "fx_rate"], "freshness_days": 90},
+        {"id": "facility_capability", "name": "Facility Capability, Work Cards & Rates", "domain": "facility",
+         "description": "Capability profiles, work centres, machines, skills, tools, work cards, effective-dated rates, "
+                        "material and capacity.",
+         "entities": ["capability", "work_center", "machine", "skill", "tool", "work_card", "work_card_operation",
+                      "labor_rate", "machine_rate", "tool_rate", "material_item", "capacity_slot"], "freshness_days": 90},
+        {"id": "sell_pipeline", "name": "Opportunities, Tenders & Requirements", "domain": "sell",
+         "description": "The bid pipeline: opportunities, tenders, lines, documents, requirements and dispositions.",
+         "entities": ["opportunity", "tender", "tender_line", "tender_document", "requirement", "requirement_disposition",
+                      "clarification", "journal_entry"], "freshness_days": 30},
+        {"id": "bid_build", "name": "Bids, Costs & Prices", "domain": "sell",
+         "description": "Bid versions, process plans, material, cost build-up, prices, approvals and submissions.",
+         "entities": ["bid", "bid_version", "process_plan_line", "material_line", "cost_element", "price_line", "approval",
+                      "answer", "submission"], "freshness_days": 30},
+        {"id": "bid_history", "name": "Bid History & Content Library", "domain": "sell",
+         "description": "Outcomes, competitors, past performance, the content library and bid templates.",
+         "entities": ["outcome", "competitor", "past_performance", "content_library_item", "bid_template"], "freshness_days": 365},
+        {"id": "sourcing", "name": "Sourcing Events & Supplier Bids", "domain": "buy",
+         "description": "Sourcing events, lines, invited suppliers, supplier bids (sealed until opening), evaluation and award.",
+         "entities": ["sourcing_event", "event_line", "invited_supplier", "supplier_bid", "supplier_bid_line",
+                      "evaluation_criterion", "score", "coi_declaration", "award"], "freshness_days": 30},
     ],
 }
 
@@ -195,7 +111,7 @@ def config() -> dict:
 
 def update_config(changes: dict, user: str = "system") -> dict:
     allowed = {"weights", "grades", "confidence", "quarantine_sla_days", "drift_threshold_pct",
-               "gold_target_pct", "domains", "asset_id_pattern"}
+               "gold_target_pct", "domains"}
     bad = set(changes) - allowed
     if bad:
         raise ValueError(f"Not editable: {', '.join(sorted(bad))}")
@@ -231,10 +147,9 @@ def domain_of(record_type: str, cfg: dict) -> str:
 
 
 def audit(action: str, user: str, detail: dict) -> None:
-    from .auth import CURRENT_USER
-    acct = CURRENT_USER.get()
-    get_db().audit.insert_one({"at": now(), "action": action, "user": user, "detail": detail,
-                               "account": acct["username"] if acct else None})
+    """Every audit entry of the copied Maestro code goes into the hash chain (app/audit.py)."""
+    from . import audit as chain
+    chain.record(action, user, detail)
 
 
 def _naive(d):
@@ -248,14 +163,6 @@ def _present(v) -> bool:
 
 
 # ---------------------------------------------------------------- record scoring
-
-def _master_assets() -> set:
-    db = get_db()
-    ids = set()
-    for rt in ("asset_status", "asset_flow", "production_schedule"):
-        ids.update(x for x in db.records.distinct("asset_id", {"record_type": rt}) if x)
-    return ids
-
 
 def _score_record(r: dict, cfg: dict, ctx: dict) -> dict:
     rt = r["record_type"]
@@ -295,20 +202,6 @@ def _score_record(r: dict, cfg: dict, ctx: dict) -> dict:
             if r[f] not in allowed:
                 failed += 1
                 issue("validity", "INVALID_CODE", f"{f} '{r[f]}' is not in the approved list", hard=True)
-    if "asset_id" in ENTITIES.get(rt, {}) and _present(r.get("asset_id")) and domain_of(rt, cfg) in ("depot", "fleet"):
-        checks += 1
-        if not re.match(cfg["asset_id_pattern"], str(r["asset_id"])):
-            failed += 1
-            issue("validity", "INVALID_ID", f"asset id '{r['asset_id']}' does not match the tail-number format", hard=True)
-    for f, lo, hi in (("health_score", 0, 100), ("mc_rate", 0, 100), ("quantity", 0, None),
-                      ("unit_cost", 0, None), ("goal_days", 0, None), ("actual_days", 0, None)):
-        v = r.get(f)
-        if isinstance(v, (int, float)) and f in ENTITIES.get(rt, {}):
-            checks += 1
-            if v < lo or (hi is not None and v > hi):
-                failed += 1
-                issue("validity", "OUT_OF_RANGE", f"{f} = {v} is outside {lo}–{hi if hi is not None else '∞'}",
-                      hard=f in ("quantity", "health_score", "mc_rate"))
     for key, (lo, hi) in cfg.get("ranges", {}).items():
         ent, _, f = key.rpartition(".")
         v = r.get(f)
@@ -316,7 +209,8 @@ def _score_record(r: dict, cfg: dict, ctx: dict) -> dict:
             checks += 1
             if (lo is not None and v < lo) or (hi is not None and v > hi):
                 failed += 1
-                issue("validity", "OUT_OF_RANGE", f"{f} = {v} is outside {lo if lo is not None else '-∞'}–{hi if hi is not None else '∞'}")
+                issue("validity", "OUT_OF_RANGE", f"{f} = {v} is outside {lo if lo is not None else '-∞'}–{hi if hi is not None else '∞'}",
+                      hard=f in ("quantity", "unit_price", "amount"))
     for f in ENTITIES.get(rt, {}):
         v = _naive(r.get(f))
         if isinstance(v, datetime):
@@ -337,55 +231,22 @@ def _score_record(r: dict, cfg: dict, ctx: dict) -> dict:
     else:
         dims["timeliness"] = 100.0
 
-    # consistency
+    # consistency (rules that hold for every industry)
     cons = []
-    if "asset_id" in ENTITIES.get(rt, {}) and _present(r.get("asset_id")) and domain_of(rt, cfg) in ("depot", "fleet"):
-        ok = r["asset_id"] in ctx["master"]
-        cons.append(ok)
-        if not ok:
-            issue("consistency", "NOT_IN_MASTER", f"{r['asset_id']} is not in the fleet master")
-    if rt == "gate_event":
-        s, f = _naive(r.get("start_date")), _naive(r.get("actual_finish"))
-        if s and f:
-            ok = f >= s
+    for lo_f, hi_f in (("effective_from", "effective_to"), ("opens_at", "closes_at"), ("issue_date", "response_due_at")):
+        lo, hi = _naive(r.get(lo_f)), _naive(r.get(hi_f))
+        if isinstance(lo, datetime) and isinstance(hi, datetime) and lo_f in ENTITIES.get(rt, {}):
+            ok = hi >= lo
             cons.append(ok)
             if not ok:
-                issue("consistency", "DATES_REVERSED", f"finish {f:%Y-%m-%d} before start {s:%Y-%m-%d}")
-            elif r.get("actual_days") is not None:
-                ok = abs((f - s).days - r["actual_days"]) <= 2
-                cons.append(ok)
-                if not ok:
-                    issue("consistency", "DAYS_MISMATCH",
-                          f"actual days {r['actual_days']:.0f} vs {(f - s).days} between dates")
-    if rt == "asset_flow":
-        dq = (r.get("attributes") or {}).get("data_quality")
-        cons.append(not dq)
-        if dq:
-            issue("consistency", "ID_MISMATCH", dq)
-    if rt == "asset_status" and r.get("mc_rate") is not None and r.get("status"):
-        mc = r["mc_rate"] * 100 if r["mc_rate"] <= 1 else r["mc_rate"]
-        st = str(r["status"]).lower()
-        ok = not ((st in ("degraded", "down") and mc >= 95) or (st == "up" and mc < 60))
+                issue("consistency", "DATES_REVERSED", f"{hi_f} {hi:%Y-%m-%d} is before {lo_f} {lo:%Y-%m-%d}")
+    # process plan: labour hours = run x crew (DESIGN.md 3.3, acceptance check 3)
+    run_h, crew, lab = r.get("run_hrs_per_unit"), r.get("crew"), r.get("labor_hrs")
+    if all(isinstance(x, (int, float)) for x in (run_h, crew, lab)) and "labor_hrs" in ENTITIES.get(rt, {}):
+        ok = abs(run_h * crew - lab) <= 0.01 + 0.01 * abs(lab)
         cons.append(ok)
         if not ok:
-            issue("consistency", "STATUS_CONFLICT", f"status '{r['status']}' but MC rate {mc:.1f}%")
-    if rt == "purchase_order":
-        o, d = _naive(r.get("order_date")), _naive(r.get("delivered_date"))
-        if o and d:
-            cons.append(d >= o)
-            if d < o:
-                issue("consistency", "DATES_REVERSED", "received before ordered")
-        q, u, t = r.get("quantity"), r.get("unit_cost"), r.get("total_value")
-        if q and u and t:
-            ok = abs(q * u - t) <= 0.05 * abs(t)
-            cons.append(ok)
-            if not ok:
-                issue("consistency", "TOTAL_MISMATCH", f"{q} × {u} ≠ {t}")
-    if rt == "sensor_reading" and r.get("threshold_low") is not None and r.get("threshold_high") is not None:
-        ok = r["threshold_low"] < r["threshold_high"]
-        cons.append(ok)
-        if not ok:
-            issue("consistency", "LIMITS_REVERSED", "low limit is above high limit")
+            issue("consistency", "HOURS_MISMATCH", f"labor_hrs {lab} ≠ run_hrs_per_unit {run_h} × crew {crew}")
     dims["consistency"] = 100.0 if not cons else 100.0 * sum(cons) / len(cons)
 
     # uniqueness (filled in by the dedup pass)
@@ -480,8 +341,7 @@ def run(record_types: Optional[set] = None) -> dict:
         dates = [_naive(r.get(field)) for r in recs if r["record_type"] == rt and isinstance(r.get(field), datetime)]
         if dates:
             latest[rt] = max(dates)
-    ctx = {"latest": latest, "master": _master_assets(),
-           "batches": {b["batch_id"]: b for b in db.raw.find({}, {"payload": 0})}}
+    ctx = {"latest": latest, "batches": {b["batch_id"]: b for b in db.raw.find({}, {"payload": 0})}}
     _resolve_versions(recs, cfg)
 
     counts = Counter()
@@ -497,8 +357,7 @@ def run(record_types: Optional[set] = None) -> dict:
         else:
             layer = "silver"
         dom = domain_of(r["record_type"], cfg)
-        tags = {"domain": dom, "sensitivity": cfg["domains"].get(dom, {}).get("sensitivity", "Internal"),
-                "master_matched": not any(i["code"] == "NOT_IN_MASTER" for i in t["issues"])}
+        tags = {"domain": dom, "sensitivity": cfg["domains"].get(dom, {}).get("sensitivity", "Internal")}
         db.records.update_one({"_id": r["_id"]}, {"$set": {"trust": t, "layer": layer, "tags": tags,
                                                            "superseded_by": r.get("_superseded_by"),
                                                            "duplicate_of": r.get("_dup_of")}})
@@ -507,7 +366,8 @@ def run(record_types: Optional[set] = None) -> dict:
         if layer == "quarantine" and r["_id"] not in open_q:
             reasons = [i for i in t["issues"] if i["hard"]] or [i for i in t["issues"]][:1]
             db.quarantine.insert_one({
-                "record_id": r["_id"], "record_type": r["record_type"], "asset_id": r.get("asset_id"),
+                "record_id": r["_id"], "record_type": r["record_type"],
+                "classification": r.get("classification"), "scope": r.get("scope") or {},
                 "key": " · ".join(str(r.get(f)) for f in cfg["keys"].get(r["record_type"], (None, []))[1] if r.get(f) is not None),
                 "reason_code": reasons[0]["code"] if reasons else "LOW_SCORE",
                 "reason": reasons[0]["detail"] if reasons else f"score {t['score']}",
@@ -534,7 +394,7 @@ def run(record_types: Optional[set] = None) -> dict:
 
 
 def gold_query(extra: Optional[dict] = None) -> dict:
-    """Mongo filter for Gold-eligible records (what Maestro modules and the AI read)."""
+    """Mongo filter for Gold-eligible records (what modules and the AI read)."""
     return {"layer": "silver", "trust.grade": {"$in": list(GOLD_GRADES)}, **(extra or {})}
 
 
@@ -561,7 +421,9 @@ def _detect_drift(cfg: dict) -> None:
         if len(batch_ids) < 2:
             continue
         last, prev = batch_ids[-1], batch_ids[:-1]
-        for f in [f for f in ENTITIES[rt] if f in NUMERIC_FIELDS]:
+        from . import access
+        sealed = set((access.sealed_spec(rt) or {}).get("fields") or [])
+        for f in [f for f in ENTITIES[rt] if f in NUMERIC_FIELDS and f not in sealed]:
             cur = [r[f] for r in db.records.find({"batch_id": last, f: {"$ne": None}}, {f: 1})]
             old = [r[f] for r in db.records.find({"batch_id": {"$in": prev}, f: {"$ne": None}}, {f: 1})]
             if len(cur) < 5 or len(old) < 5:
@@ -654,9 +516,22 @@ def trust_label_for(entities: list[str]) -> Optional[dict]:
 
 # ---------------------------------------------------------------- quarantine
 
-def quarantine(status: str = "open") -> list[dict]:
+def quarantine(status: str = "open", p=None) -> list[dict]:
+    """Quarantine items the caller may see; reasons that quote a sealed value are scrubbed."""
+    from . import access
+    p = p or access.principal()
+    db = get_db()
+    unsealed, scopes = access.unsealed_events(), access.team_scopes(p)
     items = []
-    for qd in get_db().quarantine.find({"status": status} if status != "all" else {}).sort("opened_at", -1):
+    for qd in db.quarantine.find({"status": status} if status != "all" else {}).sort("opened_at", -1):
+        rec = db.records.find_one({"_id": qd["record_id"]}) or {"record_type": qd.get("record_type"),
+                                                               "classification": qd.get("classification"),
+                                                               "scope": qd.get("scope")}
+        d = access.can(p, "read", rec, unsealed=unsealed, scopes=scopes)
+        if not d.allow:
+            continue
+        if d.redact and any(f in (qd.get("reason") or "") for f in d.redact):
+            qd["reason"] = "a sealed value fails a rule (shown after the opening)"
         qd["id"] = str(qd.pop("_id"))
         qd["record_id"] = str(qd["record_id"])
         qd["age_days"] = (_naive(now()) - _naive(qd["opened_at"])).days
@@ -702,10 +577,14 @@ def decision_gate(grade: Optional[str], confidence: Optional[float], cfg: Option
     return {"verdict": verdict, "confidence_band": band, "reason": why}
 
 
-def record_decision(question: str, answer: dict, data: dict, model: str) -> dict:
+def record_decision(question: str, answer: dict, data: dict, model: str, classification: Optional[str] = None) -> dict:
+    """An AI answer awaiting a person's decision. It is stored at the classification of the data it
+    was built from, so only people cleared for that data can read it."""
+    from . import access
     gate = decision_gate(data.get("grade"), answer.get("confidence"))
     doc = {"created_at": now(), "question": question, "answer": answer, "data_trust": data,
-           "model": model, "gate": gate, "status": "PENDING", "history": []}
+           "model": model, "gate": gate, "status": "PENDING", "history": [],
+           "classification": access.normalise(classification), "asked_by": access.principal().username}
     if gate["verdict"] == "WITHHOLD":
         doc["status"] = "WITHHELD"
     res = get_db().decisions.insert_one(doc)
@@ -759,8 +638,12 @@ def archive_decisions(reason: str, user: str) -> int:
 
 
 def decisions(limit: int = 50) -> list[dict]:
+    from . import access
+    p = access.principal()
     out = []
     for d in get_db().decisions.find({}).sort("created_at", -1).limit(limit):
+        if not p.sees(d.get("classification")):
+            continue
         d["id"] = str(d.pop("_id"))
         out.append(d)
     return out
@@ -842,12 +725,13 @@ def overview() -> dict:
 
 
 def stage(name: str) -> dict:
+    from . import access
     db = get_db()
     cfg = config()
     if name == "plan":
         return {"config": {k: cfg[k] for k in ("version", "weights", "grades", "confidence", "quarantine_sla_days",
                                                 "drift_threshold_pct", "gold_target_pct", "domains", "required",
-                                                "freshness", "enums", "asset_id_pattern")},
+                                                "freshness", "enums")},
                 "grade_actions": GRADE_ACTION,
                 "decision_matrix": {g: {b: decision_gate(g, v, cfg)["verdict"] for b, v in
                                         (("high", 0.9), ("medium", 0.7), ("low", 0.3))} for g in "ABCD"},
@@ -860,20 +744,20 @@ def stage(name: str) -> dict:
                             "record_type": m.get("record_type"), "received_at": b["received_at"],
                             "rows": b.get("rows_received"), "stored": b.get("records_stored"),
                             "sha256": (b.get("payload_sha256") or "")[:16], "gate1": b.get("gate1")})
-        dups = list(db.records.find({"layer": "duplicate"}, {"_id": 0, "record_type": 1, "asset_id": 1, "order_id": 1,
-                                                              "sku": 1, "source_id": 1, "ingested_at": 1}).limit(200))
+        dups = list(db.records.find(access.restrict({"layer": "duplicate"}),
+                                    {"_id": 0, "record_type": 1, "source_id": 1, "ingested_at": 1, "batch_id": 1}).limit(200))
         hist = Counter(r["record_type"] for r in db.records.find({"layer": "history"}, {"record_type": 1}))
         files = [{k: f.get(k) for k in ("filename", "sha256", "size", "received_at")}
                  for f in db.bronze_files.find({}, {"content": 0}).sort("received_at", -1).limit(100)]
         return {"files": files, "batches": batches, "duplicates": dups, "superseded": dict(hist),
                 "gate1_checks": ["file received and hashed", "parsed by a known reader",
-                                 "schema recognised (maps to a Maestro entity)",
+                                 "schema recognised (maps to a Pioneer entity)",
                                  "malware scan: not configured in this deployment"]}
     if name == "clean":
         counts = Counter()
         examples = []
-        for r in db.records.find({"cleaning": {"$exists": True}}, {"cleaning": 1, "record_type": 1}):
-            for c in r["cleaning"]:
+        for r in access.visible(db.records.find(access.restrict({"cleaning": {"$exists": True}}))):
+            for c in r.get("cleaning") or []:      # sealed records have their cleaning notes removed
                 counts[(r["record_type"], c["field"], c["issue"])] += 1
                 if len(examples) < 50 and c["issue"] != "date standardised":
                     examples.append({"record_type": r["record_type"], **c})
@@ -884,21 +768,17 @@ def stage(name: str) -> dict:
                 "summary": [{"record_type": k[0], "field": k[1], "issue": k[2], "count": v} for k, v in counts.most_common()],
                 "examples": examples}
     if name == "enrich":
-        by_type = defaultdict(lambda: {"records": 0, "matched": 0, "with_asset": 0})
-        for r in db.records.find({"layer": {"$in": ["silver", "quarantine"]}}, {"record_type": 1, "asset_id": 1, "tags": 1}):
-            s = by_type[r["record_type"]]
-            s["records"] += 1
-            if r.get("asset_id"):
-                s["with_asset"] += 1
-                s["matched"] += bool((r.get("tags") or {}).get("master_matched"))
+        by_type = defaultdict(Counter)
+        for r in db.records.find(access.restrict({"layer": {"$in": ["silver", "quarantine"]}}),
+                                 {"record_type": 1, "classification": 1}):
+            by_type[r["record_type"]][r.get("classification") or access.DEFAULT_CLASSIFICATION] += 1
         rows = []
-        for rt, s in sorted(by_type.items()):
+        for rt, c in sorted(by_type.items()):
             dom = domain_of(rt, cfg)
-            rows.append({"record_type": rt, "domain": dom,
+            rows.append({"record_type": rt, "domain": dom, "records": sum(c.values()),
                          "sensitivity": cfg["domains"].get(dom, {}).get("sensitivity", "Internal"),
-                         "owner": cfg["domains"].get(dom, {}).get("owner"), "records": s["records"],
-                         "master_match_pct": round(100 * s["matched"] / s["with_asset"], 1) if s["with_asset"] else None})
-        return {"master_assets": len(_master_assets()), "entities": rows}
+                         "owner": cfg["domains"].get(dom, {}).get("owner"), "classification": dict(c)})
+        return {"entities": rows}
     if name == "audit":
         balance = []
         for b in db.raw.find({}, {"payload": 0}).sort("received_at", -1).limit(200):
@@ -913,9 +793,9 @@ def stage(name: str) -> dict:
                             "duplicate": ls.get("duplicate", 0), "history": ls.get("history", 0),
                             "replaced": replaced,
                             "balanced": rows == blocked + sum(ls.values()) + replaced or b.get("rows_received") is None})
-        log = [{**{k: a.get(k) for k in ("at", "action", "user")}, "detail": a.get("detail")}
-               for a in db.audit.find({}).sort("at", -1).limit(100)]
-        return {"balance": balance, "audit_log": log}
+        from . import audit as chain
+        log = [{k: a.get(k) for k in ("seq", "at", "action", "user", "account", "detail", "hash")} for a in chain.entries(100)]
+        return {"balance": balance, "audit_log": log, "chain": chain.verify()}
     if name == "monitor":
         ov = overview()
         return {"monitor": ov["monitor"], "drift": list(db.drift.find({}, {"_id": 0})),
@@ -926,8 +806,9 @@ def stage(name: str) -> dict:
 # ---------------------------------------------------------------- drill-down
 
 LAYERS = ("silver", "quarantine", "duplicate", "history")
-_LIST_FIELDS = ("asset_id", "sku", "order_id", "shipment_id", "supplier", "gate", "subsystem", "device_id",
-                "fault_code", "description", "status", "location")
+_LIST_FIELDS = ("opportunity_id", "sourcing_event_id", "rfq_number", "ref", "organisation_id", "name", "title", "supplier",
+                "supplier_bid_id", "event_line_id", "part_number", "work_card_id", "rate_class", "line_number", "seq",
+                "description", "status", "stage", "state")
 
 
 def _sid(v):
@@ -947,7 +828,7 @@ def _summary(r: dict) -> dict:
 
 def drill(product: Optional[str] = None, record_type: Optional[str] = None, layer: Optional[str] = None,
           grade: Optional[str] = None, issue: Optional[str] = None, source: Optional[str] = None,
-          batch: Optional[str] = None, asset: Optional[str] = None, gold: bool = False,
+          batch: Optional[str] = None, gold: bool = False,
           skip: int = 0, limit: int = 100) -> dict:
     """Filtered records plus facet counts, so every number on the page can be opened."""
     cfg = config()
@@ -969,10 +850,9 @@ def drill(product: Optional[str] = None, record_type: Optional[str] = None, laye
         q["source_id"] = source
     if batch:
         q["batch_id"] = batch
-    if asset:
-        q["asset_id"] = asset
-    proj = {"cleaning": 0, "attributes.board": 0, "attributes.notes": 0}
-    rows = list(get_db().records.find(q, proj).limit(20000))
+    from . import access
+    proj = {"cleaning": 0}
+    rows = access.visible(get_db().records.find(access.restrict(q), proj).limit(20000))
     if issue:
         rows = [r for r in rows if any(i["code"] == issue for i in (r.get("trust") or {}).get("issues", []))]
     facets = {"record_type": Counter(r["record_type"] for r in rows),
@@ -986,29 +866,43 @@ def drill(product: Optional[str] = None, record_type: Optional[str] = None, laye
 
 
 def record_detail(rid: str) -> dict:
-    """One record with its scores, issues and lineage: Bronze file -> batch -> row -> Silver -> Gold."""
+    """One record with its scores, issues and lineage: Bronze file -> batch -> row -> Silver -> Gold.
+    Read through access.py: a record the caller may not see is "not found"; a sealed one is redacted."""
     from bson import ObjectId
+    from . import access
     db = get_db()
-    r = db.records.find_one({"_id": ObjectId(rid)})
+    try:
+        oid = ObjectId(rid)
+    except Exception:
+        raise KeyError(rid)
+    r = db.records.find_one({"_id": oid})
     if not r:
         raise KeyError(rid)
+    p = access.principal()
+    dec = access.can(p, "read", r)
+    if not dec.allow:
+        raise KeyError(rid)
+    r = access.redact_record(r, dec)
     cfg = config()
     batch = db.raw.find_one({"batch_id": r.get("batch_id")}) or {}
     payload = batch.get("payload")
     source_row = None
-    if isinstance(payload, list) and r.get("row_index") is not None and r["row_index"] < len(payload):
+    meta = batch.get("meta") or {}
+    rows_ok = access.batch_rows_visible(meta, r["record_type"], [r.get((access.sealed_spec(r["record_type"]) or {}).get("by") or "")], p)
+    if dec.redact or not rows_ok.allow:
+        source_row = {"_redacted": (rows_ok.reason or dec.reason)}
+    elif isinstance(payload, list) and r.get("row_index") is not None and r["row_index"] < len(payload):
         source_row = payload[r["row_index"]]
     elif isinstance(payload, dict) and payload.get("cells"):
         source_row = {"sheet_cells": payload["cells"][:40]}
-    meta = batch.get("meta") or {}
     fname = meta.get("file") or r.get("source_id")
     f = db.bronze_files.find_one({"filename": fname}, {"content": 0}, sort=[("received_at", -1)])
     versions = []
     kind, keys = cfg["keys"].get(r["record_type"], (None, []))
     if keys:
         kq = {"record_type": r["record_type"], **{k: r.get(k) for k in keys}}
-        for v in db.records.find(kq, {"layer": 1, "trust.score": 1, "trust.grade": 1, "ingested_at": 1,
-                                      "source_id": 1}).sort("ingested_at", 1):
+        for v in db.records.find(access.restrict(kq), {"layer": 1, "trust.score": 1, "trust.grade": 1, "ingested_at": 1,
+                                                       "source_id": 1}).sort("ingested_at", 1):
             versions.append({"id": _sid(v["_id"]), "layer": v.get("layer"), "grade": (v.get("trust") or {}).get("grade"),
                              "score": (v.get("trust") or {}).get("score"), "ingested_at": v.get("ingested_at"),
                              "source_id": v.get("source_id"), "this": v["_id"] == r["_id"]})
@@ -1018,8 +912,9 @@ def record_detail(rid: str) -> dict:
     fields = {k: v for k, v in r.items() if k in ENTITIES.get(r["record_type"], {})}
     return {
         "id": rid, "record_type": r["record_type"], "fields": fields,
-        "attributes": {k: v for k, v in (r.get("attributes") or {}).items() if k != "board"},
-        "board": (r.get("attributes") or {}).get("board"),
+        "attributes": dict(r.get("attributes") or {}),
+        "classification": r.get("classification"), "scope": r.get("scope"), "version": r.get("version"),
+        "record_lineage": r.get("lineage"), "retention": r.get("retention"), "redacted": r.get("_redacted"),
         "trust": r.get("trust"), "weights": cfg["weights"], "layer": r.get("layer"), "tags": r.get("tags"),
         "cleaning": r.get("cleaning", []),
         "lineage": {
@@ -1037,14 +932,28 @@ def record_detail(rid: str) -> dict:
                          f"grade {(r.get('trust') or {}).get('grade')} is below B")},
         },
         "versions": versions,
-        "quarantine": {k: (str(v) if k in ("_id", "record_id") else v) for k, v in qd.items()} if qd else None,
+        "quarantine": ({k: (str(v) if k in ("_id", "record_id") else v) for k, v in qd.items()}
+                       | ({"reason": "a sealed value fails a rule (shown after the opening)"} if dec.redact else {})) if qd else None,
     }
 
 
 def batch_detail(batch_id: str, limit: int = 200) -> dict:
-    b = get_db().raw.find_one({"batch_id": batch_id})
+    """One Bronze table with its rows, if the caller may see them (classification, scope, seal)."""
+    from . import access
+    db = get_db()
+    b = db.raw.find_one({"batch_id": batch_id})
     if not b:
         raise KeyError(batch_id)
+    meta = b.get("meta") or {}
+    rt = meta.get("record_type")
+    spec = access.sealed_spec(rt or "")
+    events = db.records.distinct(spec["by"], {"batch_id": batch_id}) if spec else []
+    ok = access.batch_rows_visible(meta, rt, events)
+    if not ok.allow:
+        return {"batch_id": batch_id, "source_id": b.get("source_id"), "meta": meta, "gate1": b.get("gate1"),
+                "received_at": b.get("received_at"), "rows_received": b.get("rows_received"),
+                "records_stored": b.get("records_stored"), "payload_sha256": b.get("payload_sha256"),
+                "columns": None, "rows": [], "truncated": False, "withheld": ok.reason}
     payload = b.get("payload")
     rows = payload[:limit] if isinstance(payload, list) else (payload or {}).get("cells", [])[:limit] if isinstance(payload, dict) else []
     cols = list(dict.fromkeys(c for r in rows if isinstance(r, dict) for c in r)) if rows and isinstance(rows[0], dict) else None
@@ -1171,7 +1080,7 @@ def delete_data(source_id: Optional[str], confirm: str, user: str, reason: str =
     if source_id:
         db.sources.delete_one({"_id": source_id})
     else:
-        for c in ("sources", "drift", "mappings", "amxg_overlay"):
+        for c in ("sources", "drift", "mappings"):
             db[c].delete_many({})
     # Gold built on removed data must be re-certified by its owner.
     pids = [p["id"] for p in config()["products"] if p["name"] in preview["products_affected"]]

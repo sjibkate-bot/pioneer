@@ -10,8 +10,13 @@
   (valid 24 hours) and hands it over; the user sets a new passcode with it. There is no
   email server, so codes are never sent anywhere automatically.
 * Groups grant modules. Module access is enforced on the server for pages and APIs.
-* The first administrator comes from MAESTRO_ADMIN_USER / MAESTRO_ADMIN_PASSWORD. If no
+* The first administrator comes from PIONEER_ADMIN_USER / PIONEER_ADMIN_PASSWORD. If no
   passcode is set, a random one is generated and written to the log once.
+* Pioneer user attributes (DESIGN.md section 6.2), set by an administrator: clearances (the
+  classifications the user may see), us_person (needed for ITAR), cui_trained (needed for CUI),
+  org_wide (an organisation-wide role: sees every opportunity / sourcing event, not only those
+  whose team they are on) and facilities. Modules say which screens a user may open; access.py
+  decides which records they may read. Administrators get no automatic data access.
 """
 import contextvars
 import hashlib
@@ -27,23 +32,25 @@ from .db import get_db
 
 log = logging.getLogger(__name__)
 
-COOKIE = "maestro_session"
+COOKIE = "pioneer_session"
 SESSION_HOURS = int(os.getenv("SESSION_HOURS", "12"))
 LOCK_AFTER, LOCK_MINUTES = 5, 15
 RESET_HOURS = 24
 
 # module id -> label. "admin" is the admin console (administrators only).
 MODULES = {
-    "supply": "Supply analysis", "amxg": "AMXG", "depot": "Docks, gates & machine", "fleet": "Fleet health & alerts",
-    "governance": "Data governance", "configuration": "Configuration (load, map, publish, delete)", "ai": "Ask Maestro (AI)",
+    "sell": "Bids (sell side)", "buy": "Sourcing (buy side)",
+    "governance": "Data governance", "configuration": "Configuration (load, map, publish, delete)", "ai": "Ask Pioneer (AI)",
 }
 DEFAULT_GROUPS = [
-    ("Administrators", "Full access", list(MODULES)),
-    ("Supply analysts", "Supply risk and what-if", ["supply", "ai"]),
-    ("Depot / AMXG", "Depot flow, AMXG and fleet", ["amxg", "depot", "fleet", "ai"]),
+    ("Administrators", "Full module access (data access still needs clearances and teams)", list(MODULES)),
+    ("Bid team", "Opportunities, bids, pricing and approvals", ["sell", "ai"]),
+    ("Sourcing team", "Sourcing events, supplier bids, evaluation and award", ["buy", "ai"]),
     ("Data stewards", "Load, map, publish and govern data", ["configuration", "governance"]),
-    ("Viewers", "Read every dashboard", ["supply", "amxg", "depot", "fleet", "governance"]),
+    ("Viewers", "Read the bid and sourcing screens", ["sell", "buy", "governance"]),
 ]
+DEFAULT_CLEARANCES = ["Public", "Internal"]
+ATTRIBUTES = ("clearances", "us_person", "cui_trained", "org_wide", "facilities")
 
 CURRENT_USER: contextvars.ContextVar[Optional[dict]] = contextvars.ContextVar("current_user", default=None)
 USERNAME = re.compile(r"^[A-Za-z0-9._-]{3,40}$")
@@ -101,19 +108,20 @@ def ensure_bootstrap() -> None:
             db.groups.insert_one({"_id": name, "description": desc, "modules": mods, "created_at": now(), "builtin": True})
     if db.users.count_documents({}, limit=1):
         return
-    user = os.getenv("MAESTRO_ADMIN_USER", "admin")
-    pw = os.getenv("MAESTRO_ADMIN_PASSWORD")
+    user = os.getenv("PIONEER_ADMIN_USER", "admin")
+    pw = os.getenv("PIONEER_ADMIN_PASSWORD")
     generated = not pw
     if generated:
         pw = secrets.token_urlsafe(12) + "7a"
-    db.users.insert_one({"_id": user, "email": os.getenv("MAESTRO_ADMIN_EMAIL", ""), "department": "Administration",
+    db.users.insert_one({"_id": user, "email": os.getenv("PIONEER_ADMIN_EMAIL", ""), "department": "Administration",
                          "display_name": "Administrator", "passcode": hash_passcode(pw), "status": "ACTIVE", "role": "ADMIN",
                          "groups": ["Administrators"], "created_at": now(), "approved_by": "bootstrap",
-                         "must_change": generated})
+                         "must_change": generated, "clearances": list(DEFAULT_CLEARANCES), "us_person": False,
+                         "cui_trained": False, "org_wide": False, "facilities": []})
     if generated:
         log.warning("=" * 70)
-        log.warning("Maestro first administrator created: user %r, passcode %r", user, pw)
-        log.warning("Sign in and change it, or set MAESTRO_ADMIN_PASSWORD before first start.")
+        log.warning("Pioneer first administrator created: user %r, passcode %r", user, pw)
+        log.warning("Sign in and change it, or set PIONEER_ADMIN_PASSWORD before first start.")
         log.warning("=" * 70)
 
 
@@ -195,7 +203,10 @@ def me(username: str, u: Optional[dict] = None) -> dict:
     u = u or get_db().users.find_one({"_id": username})
     return {"username": u["_id"], "display_name": u.get("display_name") or u["_id"], "email": u.get("email"),
             "department": u.get("department"), "role": u.get("role", "USER"), "groups": u.get("groups", []),
-            "modules": modules_for(u), "must_change": bool(u.get("must_change")), "last_login": u.get("last_login")}
+            "modules": modules_for(u), "must_change": bool(u.get("must_change")), "last_login": u.get("last_login"),
+            "clearances": list(u.get("clearances", DEFAULT_CLEARANCES)), "us_person": bool(u.get("us_person")),
+            "cui_trained": bool(u.get("cui_trained")), "org_wide": bool(u.get("org_wide")),
+            "facilities": list(u.get("facilities") or [])}
 
 
 def change_passcode(username: str, old: str, new: str) -> None:
@@ -228,7 +239,8 @@ def request_access(username: str, email: str, department: str, passcode: str, re
         raise ValueError("That username is taken or already requested")
     db.users.insert_one({"_id": username, "email": email, "department": department, "display_name": username,
                          "passcode": hash_passcode(passcode), "status": "PENDING", "role": "USER", "groups": [],
-                         "created_at": now(), "requested_at": now()})
+                         "created_at": now(), "requested_at": now(), "clearances": list(DEFAULT_CLEARANCES),
+                         "us_person": False, "cui_trained": False, "org_wide": False, "facilities": []})
     _log("access_requested", username, True, request, department)
     return {"username": username, "status": "PENDING"}
 
@@ -332,6 +344,7 @@ def update_user(username: str, changes: dict, admin: str) -> dict:
         upd["status"] = changes["status"]
     if "display_name" in changes:
         upd["display_name"] = str(changes["display_name"])[:80]
+    upd.update(_attribute_changes(changes))
     if username == admin and (upd.get("role") == "USER" or upd.get("status") == "DISABLED"):
         raise ValueError("You cannot remove your own administrator access")
     if (upd.get("role") == "USER" or upd.get("status") == "DISABLED") and u.get("role") == "ADMIN":
@@ -342,6 +355,28 @@ def update_user(username: str, changes: dict, admin: str) -> dict:
         db.sessions.delete_many({"username": username})
     _admin_audit("user_updated", admin, {"user": username, **upd})
     return me(username)
+
+
+def _attribute_changes(changes: dict) -> dict:
+    """Validate the need-to-know attributes an administrator may set (DESIGN.md section 6.2)."""
+    from .access import LEVELS, normalise
+    upd = {}
+    if "clearances" in changes:
+        if not isinstance(changes["clearances"], list):
+            raise ValueError("clearances must be a list of classifications")
+        upd["clearances"] = sorted({normalise(c) for c in changes["clearances"]}, key=LEVELS.index)
+    for k in ("us_person", "cui_trained", "org_wide"):
+        if k in changes:
+            if not isinstance(changes[k], bool):
+                raise ValueError(f"{k} must be true or false")
+            upd[k] = changes[k]
+    if "facilities" in changes:
+        if not isinstance(changes["facilities"], list):
+            raise ValueError("facilities must be a list of facility ids")
+        upd["facilities"] = [str(x) for x in changes["facilities"]]
+    if "ITAR" in upd.get("clearances", []) and not upd.get("us_person", True):
+        raise ValueError("ITAR clearance needs us_person")
+    return upd
 
 
 def _check_groups(groups: list[str]) -> None:
@@ -400,15 +435,15 @@ def sign_in_log(limit: int = 200) -> list[dict]:
 
 OPEN_PATHS = ("/login", "/request-access", "/reset-passcode", "/api/auth/", "/api/health", "/favicon")
 API_MODULE = [  # (prefix, module, methods or None for all)
-    ("/api/admin", "admin", None), ("/api/alerts", None, None), ("/api/supply", "supply", None), ("/api/amxg", "amxg", None),
-    ("/api/maestro/fleet", "fleet", None), ("/api/maestro/alerts", None, None), ("/api/maestro/modules", None, None), ("/api/maestro", "depot", None),
-    ("/api/governance", "governance", None), ("/api/ask", "ai", None), ("/api/ingest", "configuration", None),
+    ("/api/admin", "admin", None), ("/api/alerts", None, None),
+    ("/api/governance", "governance", None), ("/api/audit", "governance", None), ("/api/ai/calls", "governance", None),
+    ("/api/ask", "ai", None), ("/api/ingest", "configuration", None),
     ("/api/batches", "configuration", None), ("/api/objects", "configuration", None), ("/api/profiles", "configuration", None),
-    ("/api/data", "configuration", None), ("/api/feeds", "configuration", None), ("/api/packs", "configuration", None),
+    ("/api/data", "configuration", None), ("/api/packs", "configuration", None),
     ("/api/mappings", "configuration", None), ("/api/sources", "configuration", None),
     ("/api/entities", "configuration", {"POST", "PUT", "PATCH", "DELETE"}),
 ]
-PAGE_MODULE = {"/supply": "supply", "/governance": "governance"}
+PAGE_MODULE = {"/governance": "governance", "/studio": "configuration"}
 
 
 def required_module(path: str, method: str) -> Optional[str]:

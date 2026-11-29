@@ -1,7 +1,8 @@
 """AI provider selection.
 
 `get_provider()` returns Claude when AI is enabled and credentials exist,
-otherwise a rule-based fallback so the platform still works offline. To add
+otherwise a rule-based fallback so the platform still works offline. Even with Claude,
+every call passes the classification gate (gate.py) and falls back to rules when refused. To add
 another model vendor, implement the same methods (map_columns, detect_layout,
 extract_document, answer) and return it here.
 """
@@ -12,135 +13,12 @@ from functools import lru_cache
 from .. import config
 from ..models import (ENTITIES, AnalystAnswer, ColumnMapping, DocumentExtraction,
                       MappingResult, SheetLayout, SheetTable)
+from .gate import AIError  # noqa: F401
 
-# Header synonyms (normalised: lowercase alphanumerics), incl. SAP technical names.
-_SYNONYMS: dict[str, list[str]] = {
-    "sku": ["sku", "item", "itemcode", "itemno", "material", "matnr", "partno",
-            "partnumber", "product", "productcode", "article", "nsn"],
-    "description": ["description", "desc", "itemname", "productname", "maktx", "text"],
-    "location": ["location", "destination", "warehouse", "plant", "werks", "site", "dc", "lgort", "store", "base"],
-    "quantity": ["qty", "quantity", "orderquantity", "forecastquantity", "forecastqty", "orderqty", "onhand", "qtyonhand", "stock", "menge", "labst", "units",
-                 "orderedqty", "orderqty", "shippedqty"],
-    "unit": ["uom", "unit", "meins", "unitofmeasure"],
-    "unit_cost": ["unitcost", "unitprice", "price", "cost", "netpr", "netprice"],
-    "total_value": ["total", "amount", "netvalue", "netwr", "linetotal", "totalvalue"],
-    "currency": ["currency", "curr", "waers"],
-    "reorder_point": ["reorderpoint", "rop", "safetystock", "minstock", "eisbe", "minqty"],
-    "supplier": ["supplier", "vendor", "lifnr", "suppliername", "vendorname"],
-    "customer": ["customer", "client", "kunnr", "customername", "soldto", "requestingunit", "requestedby", "requester"],
-    "order_id": ["po", "ponumber", "orderid", "ordernumber", "ebeln", "vbeln",
-                 "invoice", "invoiceno", "documentno", "sonumber", "salesorder", "salesordernumber", "sono",
-                 "workorder", "workorderno", "wonumber", "wo", "jobnumber"],
-    "shipment_id": ["shipmentid", "tracking", "trackingno", "awb", "bol", "consignment"],
-    "carrier": ["carrier", "scac"],
-    "status": ["status", "state", "statusicon"],
-    "order_date": ["orderdate", "podate", "bedat", "documentdate", "createdon", "requestdate", "issuedate"],
-    "promised_date": ["promiseddate", "expecteddate", "eta", "eindt", "requesteddate", "deliverydate"],
-    "delivered_date": ["delivereddate", "receiptdate", "receiveddate", "receivedon", "receipt",
-                       "grdate", "actualdate", "ata"],
-    "lead_time_days": ["leadtime", "leadtimedays", "plifz"],
-    "origin": ["origin", "from", "shipfrom"],
-    "destination": ["destination", "to", "shipto"],
-    "asset_id": ["tailnumber", "tail", "tailno", "serial", "serialnumber", "assetid", "asset",
-                 "aircraft", "machine", "machineid", "equipment", "equnr", "vehicle"],
-    "device_id": ["deviceid", "sensorid", "device", "sensor"],
-    "metric": ["metric", "measurement", "parameter"],
-    "value": ["value", "reading", "measurementvalue", "sensorvalue"],
-    "threshold_high": ["thresholdhigh", "upperlimit", "highlimit", "max", "ucl"],
-    "threshold_low": ["thresholdlow", "lowerlimit", "lowlimit", "min", "lcl"],
-    "timestamp": ["timestamp", "time", "datetime", "ts", "eventtime"],
-    "mc_rate": ["mcrate", "mcratecurrent", "missioncapablerate", "availability", "mc"],
-    "mtbm_actual": ["mtbmactual", "mtbm"],
-    "mtbm_target": ["mtbmtarget", "mtbmgoal"],
-    "alert_count": ["alertcount", "alerts", "squawks"],
-    "subsystem": ["subsystem", "subsystemname", "system", "wuc"],
-    "health_score": ["healthscore", "health", "healthscorepct", "score"],
-    "critical_fault_count": ["criticalfaultcount", "criticalfaults"],
-    "date_logged": ["datelogged", "loggeddate", "datediscovered", "date"],
-    "fault_code": ["faultcode", "jcn", "code", "discrepancycode"],
-    "severity": ["severity", "priority", "criticality"],
-    "technician": ["technicianassigned", "technician", "assignedto", "tech", "mechanic"],
-    "induction_date": ["inductiondate", "induction", "inputdate", "startdate", "arrivaldate"],
-    "due_date": ["duedate", "amrep", "amrepdate", "contractdate"],
-    "sold_date": ["solddate", "sold", "outputdate"],
-    "notes": ["notes", "remarks", "comment", "comments"],
-    "country": ["country", "countrycode", "countryiso", "iso2", "iso3", "land1", "origincountry", "countryoforigin"],
-    "tier": ["tier", "suppliertier", "tierlevel"],
-    "supplies_to": ["suppliesto", "parentsupplier", "customersupplier", "feeds", "deliversto", "tier1supplier"],
-    "commodity": ["commodity", "category", "materialgroup", "matkl", "partfamily", "suppliedpart", "partcategory"],
-    "sole_source": ["solesource", "singlesource", "sourcing", "solesourced"],
-    "annual_spend": ["annualspend", "annualspendmusd", "annualspendusd", "spend", "yearlyspend", "spendyr", "annualvalue"],
-    "organization": ["organization", "organisation", "org", "alc", "wing", "group", "owningorg", "unit"],
-    "weapon_system": ["weaponsystem", "mds", "aircrafttype", "platform", "airframe", "weaponsys"],
-    "period": ["period", "fiscalperiod", "quarter", "fiscalquarter", "fyquarter"],
-    "produced": ["produced", "delivered", "completed", "actualproduced", "sold"],
-    "goal": ["goal", "planned", "plan", "target", "goalproduced"],
-    "on_time_pct": ["ontime", "ontimepct", "ontimepercent", "ontimedelivery", "otd"],
-    "hours_actual": ["hoursactual", "actualhours", "hrsactual", "productionhoursactual"],
-    "hours_target": ["hourstarget", "targethours", "hrstarget", "productionhourstarget"],
-    "yield_actual": ["yieldactual", "actualyield", "yld", "yldactual"],
-    "yield_target": ["yieldtarget", "targetyield", "yldtarget"],
-    "issue_id": ["issueid", "issueno", "issuenumber", "ticket", "ticketid"],
-    "impact_days": ["impactdays", "timeimpact", "scheduleimpact", "daysimpact", "impact"],
-    "owner": ["owner", "assignedto", "poc", "responsible", "office"],
-    "title": ["title", "issue", "issuetitle", "summary", "headline"],
-    "parent": ["parent", "parentpart", "parentpn", "assembly", "nextassembly", "higherassembly"],
-    "child": ["child", "component", "childpart", "componentpn", "partnumberchild"],
-    "level": ["level", "indenture", "indenturelevel", "bomlevel"],
-    "end_item": ["enditem", "topassembly", "endassembly"],
-    "gate": ["gate", "phase", "gatename", "depotgate"],
-    "supplier_id": ["supplierid", "suppliercode", "vendorcode", "vendorid", "vendorno", "lifnr", "suppliernumber"],
-    "node_type": ["nodetype", "nodekind", "facilitytype"],
-    "critical": ["critical", "iscritical", "criticalflag"],
-    "buffer_days": ["bufferdays", "buffer", "safetydays", "daysofbuffer"],
-    "recovery_days": ["recoverydays", "timetorecoverdays", "timetorecover", "ttr", "ttrdays"],
-    "allocated": ["allocated", "reserved", "allocatedqty", "committed"],
-    "as_of": ["asof", "snapshotdate", "statusdate", "asofdate", "todaysdate"],
-    "line_number": ["line", "linenumber", "lineno", "poline", "item_no", "ebelp"],
-    "need_date": ["needby", "needdate", "requireddate", "demanddate", "forecastdate", "period"],
-    "upstream": ["upstream", "upstreamnode", "fromnode", "source_node", "from"],
-    "downstream": ["downstream", "downstreamnode", "tonode", "to"],
-    "material": ["material", "materialorflow", "flow", "materialflow"],
-    "share": ["share", "shareofsupply", "supplyshare", "sharepct"],
-    "lane": ["lane", "lanecode", "transportlane", "laneid", "route"],
-    "country_name": ["countryname"],
-    "risk_index": ["riskindex", "countryriskindex", "politicalrisk", "stabilityindex"],
-    "hazard_index": ["hazardindex", "naturalhazardindex", "hazard"],
-    "lane_name": ["lanename", "routename"],
-    "lane_risk_index": ["laneriskindex", "routeriskindex"],
-    "risk_id": ["riskid", "riskno", "risknumber"],
-    "node": ["node", "affectednode", "nodeid", "affectedsupplier", "affectedsite"],
-    "likelihood": ["likelihood", "likelihood15", "probabilityscore"],
-    "impact": ["impact", "impact15", "impactscore"],
-    "evidence": ["evidence", "riskevidence", "rationale"],
-    "alert_id": ["alertid", "alertno"],
-    "age_minutes": ["ageminutes", "age", "minutesago"],
-    "source": ["source", "sourcesystem", "origin_system", "feed"],
-    "alert_severity": ["alertseverity", "severity", "alertlevel"],
-    "text": ["text", "alerttext", "message", "headline"],
-    "scenario_id": ["scenarioid", "scenario"],
-    "scenario_name": ["scenarioname"],
-    "duration_days": ["durationdays", "duration", "days"],
-    "supply_loss": ["supplyloss", "supplylossfraction", "supplylosspct", "volumeloss"],
-    "cost_uplift_pct": ["costupliftpct", "costuplift", "costincrease"],
-    "probability_pct": ["probabilitypct", "annualprobabilitypct", "annualprobability", "probability"],
-    "source_name": ["sourcename", "datasource", "system"],
-    "source_class": ["sourceclass", "sourcetype"],
-    "content_domain": ["contentdomain", "subjectarea"],
-    "record_count": ["recordcount", "records", "rowcount"],
-    "refresh_minutes": ["refreshminutes", "refreshinterval", "latencyminutes"],
-    "skill": ["skill", "skillcode", "shop", "afsc", "trade"],
-    "work_package": ["workpackage", "wp", "package", "workpackagename"],
-    "task": ["task", "operation", "taskname", "operationdescription", "jobdescription"],
-    "task_id": ["taskid", "jcn", "operationno", "opno", "taskno"],
-    "planned_start_day": ["plannedstartday", "startday", "scriptday", "planstartday"],
-    "planned_days": ["planneddays", "durationdays", "duration", "scriptdays"],
-    "hours_planned": ["hoursplanned", "plannedhours", "stdhours", "standardhours"],
-    "hours_actual": ["hoursactual", "actualhoursworked", "chargedhours"],
-    "found_work": ["foundwork", "found", "unscheduled", "addedwork"],
-    "part_number": ["partnumber", "waitingonpart", "shortagepart", "awppart"],
-    "closed_date": ["closeddate", "closedon", "completeddate", "closuredate"],
-}
+# Header synonyms per canonical field (normalised: lowercase alphanumerics). In Pioneer every
+# entity comes from a pack or the registry, and each field brings its own synonyms, which
+# registry._apply() adds here. The built-in set is therefore empty.
+_SYNONYMS: dict[str, list[str]] = {}
 _LOOKUP: dict[str, list[str]] = {}
 for _field, _syns in _SYNONYMS.items():
     for _s in _syns:
@@ -181,33 +59,18 @@ class RuleBasedProvider:
         return MappingResult(record_type=cl["entity"], mappings=maps,
                              notes=f"Rule-based matching (AI disabled), {cl['confidence']}% confidence.")
 
-    def _legacy_map_columns(self, columns, sample_rows, context: str = "") -> MappingResult:
-        best, best_score = "other", 0.0
-        best_maps = [ColumnMapping(source_column=c, canonical_field=None) for c in columns]
-        for entity, fields in ENTITIES.items():
-            if not fields:
-                continue
-            maps = _map_for(entity, columns)
-            hits = sum(1 for m in maps if m.canonical_field)
-            # favour entities whose own fields are well covered, not just generic ones
-            score = hits + hits / len(fields)
-            if score > best_score:
-                best, best_score, best_maps = entity, score, maps
-        return MappingResult(record_type=best, mappings=best_maps,
-                             notes="Rule-based header matching (AI disabled).")
-
     def detect_layout(self, grid: list[list]) -> SheetLayout:
         return heuristic_layout(grid)
 
     def extract_document(self, *, text=None, pdf_bytes=None, filename="") -> DocumentExtraction:
-        return DocumentExtraction(document_kind="unknown (AI disabled)", records=[], assets=[])
+        return DocumentExtraction(document_kind="unknown (AI not used)", records=[])
 
     def answer(self, question, context) -> AnalystAnswer:
         k = context.get("kpis", {})
         findings = [f"{name}: {val}" for name, val in k.items()]
         return AnalystAnswer(
-            answer="AI is disabled, so here are the computed KPIs. Set ANTHROPIC_API_KEY "
-                   "to get natural-language answers.",
+            answer="AI is not used for this question (disabled, or refused by the classification gate), "
+                   "so here are the computed figures.",
             key_findings=findings, recommended_actions=[])
 
 

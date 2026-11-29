@@ -1,40 +1,47 @@
-"""FastAPI application: ingestion endpoints, analytics, AI Q&A and the web dashboard."""
+"""FastAPI application: routes only. The logic lives in the modules (DESIGN.md section 2).
+
+Every route that returns records, rows, samples, documents or AI payloads reads them through
+access.py; tests/test_sealed.py walks every registered route to prove it.
+"""
+import contextlib
 import logging
-from contextlib import asynccontextmanager
 import os
 import re
 import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
 import httpx
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
-from . import alerts, amxg, analytics, auth, dataapi, governance, modules, packs, pdm, registry, risk_feeds, studio, supply_risk
+from . import access, alerts, audit, auth, dataapi, documents, governance, packs, pipeline, registry, studio
+from .ai import gate
 from .ai.claude import AIError
-from .ai.provider import get_provider
+from .ai.provider import RuleBasedProvider, get_provider
 from .connectors.files import ingest_file
-from .connectors.remote import MqttSubscriber, ingest_iot, pull_api
+from .connectors.remote import pull_api
 from .db import get_db
 from .models import ENTITIES
 
 logging.basicConfig(level=logging.INFO)
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    from . import registry
+    packs.ensure_core()            # the Pioneer data model (always-on pack)
     registry.load()                # registered entities and enabled industry packs
     auth.ensure_bootstrap()        # default groups and the first administrator
-    risk_feeds.start_scheduler()   # daily public risk feeds (RISK_FEEDS_ENABLED / RISK_FEEDS_HOUR)
     alerts.start_notifier()        # Teams / Slack / email for new alerts, when a channel is configured
+    audit.start_anchoring()        # daily audit head anchor in object storage
     yield
 
 
-app = FastAPI(title="Maestro-SC", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="Pioneer", version="0.1.0", lifespan=lifespan)
 WEB = Path(__file__).resolve().parent.parent / "web"
-_mqtt: dict[str, MqttSubscriber] = {}
 
 
 @app.middleware("http")
@@ -55,7 +62,7 @@ async def require_sign_in(request: Request, call_next):
         label = "the admin console" if mod == "admin" else auth.MODULES.get(mod, mod)
         if is_api:
             return JSONResponse({"detail": f"Your account has no access to {label}"}, status_code=403)
-        return RedirectResponse("/maestro#modules?denied=" + mod)
+        return RedirectResponse("/?denied=" + mod)
     token = auth.CURRENT_USER.set(user)
     try:
         return await call_next(request)
@@ -63,7 +70,17 @@ async def require_sign_in(request: Request, call_next):
         auth.CURRENT_USER.reset(token)
 
 
-# ---------------------------------------------------------------- sign-in, access requests, administration
+@app.exception_handler(PermissionError)
+async def _forbidden(_request: Request, e: PermissionError):
+    return JSONResponse({"detail": str(e) or "Not allowed"}, status_code=403)
+
+
+# ---------------------------------------------------------------- pages
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(WEB / "pioneer.html")
+
+
 @app.get("/login", include_in_schema=False)
 def login_page():
     return FileResponse(WEB / "auth.html")
@@ -79,6 +96,19 @@ def reset_page():
     return FileResponse(WEB / "auth.html")
 
 
+@app.get("/governance", include_in_schema=False)
+def governance_page():
+    return FileResponse(WEB / "governance.html")
+
+
+@app.get("/static/{name}", include_in_schema=False)
+def static_js(name: str):
+    if name not in ("admin.js", "studio.js"):
+        raise HTTPException(404, "Not found")
+    return FileResponse(WEB / name, media_type="text/javascript")
+
+
+# ---------------------------------------------------------------- sign-in, access requests, administration
 def _auth_call(fn, *a, **kw):
     try:
         return fn(*a, **kw)
@@ -109,9 +139,11 @@ def auth_logout(request: Request):
 
 @app.get("/api/auth/me")
 def auth_me(request: Request):
-    """The signed-in operator, the modules they may use, and whether sign-in is switched on."""
+    """The signed-in operator, the modules they may use, their clearances, and whether sign-in is on."""
     if not auth.enabled():
-        return {"auth_enabled": False, "username": None, "modules": list(auth.MODULES) + ["admin"], "role": "ADMIN"}
+        p = access.principal()
+        return {"auth_enabled": False, "username": None, "modules": p.modules, "role": "ADMIN", "module_labels": auth.MODULES,
+                "clearances": p.clearances, "us_person": True, "cui_trained": True, "org_wide": True}
     user = auth.user_for_token(request.cookies.get(auth.COOKIE))
     if not user:
         raise HTTPException(401, "Sign in required")
@@ -166,6 +198,7 @@ def admin_reject(username: str, body: dict = Body(default={})):
 
 @app.patch("/api/admin/users/{username}")
 def admin_update_user(username: str, body: dict = Body(...)):
+    """{role, groups, status, display_name, clearances, us_person, cui_trained, org_wide, facilities}"""
     return _auth_call(auth.update_user, username, body, _admin())
 
 
@@ -200,10 +233,31 @@ def admin_log(limit: int = 200):
     return auth.sign_in_log(min(limit, 1000))
 
 
+@app.get("/api/admin/teams")
+def admin_teams():
+    """Need-to-know teams per opportunity and sourcing event (who, with which role)."""
+    return access.teams()
+
+
+@app.put("/api/admin/teams/{kind}/{scope_id}")
+def admin_set_team(kind: str, scope_id: str, body: dict = Body(...)):
+    """body: {members: [{username, role}]}. Roles are free text; "opener" may open a sealed event."""
+    return _auth_call(access.set_team, kind, scope_id, body.get("members") or [], _admin())
+
+
+@app.post("/api/admin/demo-data")
+def admin_demo_data(body: dict = Body(default={})):
+    """Load the fictional demo data set (DESIGN.md section 10). body: {user, reset: false}."""
+    from . import demo
+    return _auth_call(demo.load, body.get("user") or _admin(), bool(body.get("reset")))
+
+
+# ---------------------------------------------------------------- helpers
 def _rt(record_type: Optional[str]) -> Optional[str]:
-    """Entity names are runtime data (core + registered + industry packs), so validate here."""
+    """Entity names are runtime data (packs + registered), so validate here."""
     if not record_type:
         return None
+    registry.ensure_loaded()
     if record_type not in ENTITIES:
         raise HTTPException(400, f"Unknown entity {record_type!r}. See GET /api/entities")
     return record_type
@@ -215,10 +269,28 @@ def _source_id(name: Optional[str]) -> str:
     return uuid.uuid4().hex[:12]
 
 
-@app.get("/")
-def index():
-    # One application: Maestro. Supply analysis is its Supply module; data loads in Configuration.
-    return RedirectResponse("/supply")
+def _load_ctx(classification: Optional[str], opportunity_id: Optional[str], sourcing_event_id: Optional[str],
+              supplier_responses: bool) -> dict:
+    """What the uploader declares for the data: classification, need-to-know scope, seal."""
+    try:
+        cls = access.normalise(classification)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    if supplier_responses and not sourcing_event_id:
+        raise HTTPException(422, "Supplier responses belong to a sourcing event: give sourcing_event_id")
+    scope = {k: v for k, v in {"opportunity_id": opportunity_id, "sourcing_event_id": sourcing_event_id}.items() if v}
+    return {"data_classification": cls, "scope": scope, "seal": sourcing_event_id if supplier_responses else None}
+
+
+@contextlib.contextmanager
+def _loading(ctx: dict):
+    """Run ingestion with the declared context: records get it, and the AI gate knows the classification."""
+    t = pipeline.LOAD.set(ctx)
+    try:
+        with gate.classified(ctx.get("data_classification"), sealed=bool(ctx.get("seal"))):
+            yield
+    finally:
+        pipeline.LOAD.reset(t)
 
 
 @app.get("/api/health")
@@ -228,49 +300,54 @@ def health():
         db_ok = True
     except Exception:
         db_ok = False
-    return {"status": "ok" if db_ok else "db_unreachable", "ai_provider": get_provider().name}
+    from . import storage
+    return {"status": "ok" if db_ok else "db_unreachable", "ai_provider": get_provider().name,
+            "storage": storage.backend().name}
 
 
-# ---------------- Ingestion ----------------
-
+# ---------------------------------------------------------------- ingestion
 @app.post("/api/ingest/file")
 async def upload_file(file: UploadFile = File(...), source: Optional[str] = Form(None),
-                      record_type: Optional[str] = Form(None)):
-    """Excel, CSV, JSON, PDF, TXT/EML. The AI maps columns or extracts line items."""
+                      record_type: Optional[str] = Form(None), classification: Optional[str] = Form(None),
+                      opportunity_id: Optional[str] = Form(None), sourcing_event_id: Optional[str] = Form(None),
+                      supplier_responses: bool = Form(False)):
+    """Excel, CSV, JSON, PDF, TXT/EML, loaded straight away (no Mapping Studio review)."""
     data = await file.read()
+    ctx = _load_ctx(classification, opportunity_id, sourcing_event_id, supplier_responses)
     try:
-        results = ingest_file(file.filename, data, _source_id(source or file.filename),
-                              _rt(record_type))
-    except AIError as e:
-        raise HTTPException(502, str(e))
+        with _loading(ctx):
+            results = ingest_file(file.filename, data, _source_id(source or file.filename), _rt(record_type))
+    except HTTPException:
+        raise
     except Exception as e:  # malformed file
         logging.exception("ingest failed")
         raise HTTPException(400, f"Could not read {file.filename}: {e}")
     return {"file": file.filename, "batches": results}
 
 
-# ---------------------------------------------------------------- ingestion batches & Mapping Studio
 @app.post("/api/batches")
 async def create_batch(files: list[UploadFile] = File(...), name: Optional[str] = Form(None),
                        mode: str = Form("review"), user: Optional[str] = Form(None),
-                       record_type: Optional[str] = Form(None)):
+                       record_type: Optional[str] = Form(None), classification: Optional[str] = Form(None),
+                       opportunity_id: Optional[str] = Form(None), sourcing_event_id: Optional[str] = Form(None),
+                       supplier_responses: bool = Form(False)):
     """Upload several files as one ingestion batch. Tables are staged for Mapping Studio
-    (mode=review) or published straight away (mode=auto). Layouts with an active mapping
-    profile publish automatically; template sheets and documents publish directly.
-    To show progress, a client can send the first file here and the rest one at a time
-    to POST /api/batches/{id}/files."""
+    (mode=review) or published straight away (mode=auto). The batch carries a classification,
+    an optional need-to-know scope, and, for supplier responses, the seal of their sourcing event."""
     if not files:
         raise HTTPException(400, "Select at least one file")
     if mode not in ("review", "auto"):
         raise HTTPException(400, "mode must be review or auto")
-    b = studio.begin_batch(name or f"Batch {len(files)} file(s)", user or "unknown", mode)
+    ctx = _load_ctx(classification, opportunity_id, sourcing_event_id, supplier_responses)
+    b = studio.begin_batch(name or f"Batch {len(files)} file(s)", user or "unknown", mode, ctx["data_classification"],
+                           ctx["scope"], ctx["seal"])
     out = await _ingest_into_batch(b, files, record_type)
     return studio.batch_view(b["_id"]) | {"load": out}
 
 
 @app.post("/api/batches/{batch_id}/files")
 async def add_batch_files(batch_id: str, files: list[UploadFile] = File(...), record_type: Optional[str] = Form(None)):
-    """Add files to an existing batch (same mode and user). Used to load file by file with progress."""
+    """Add files to an existing batch (same mode, user, classification, scope and seal)."""
     b = get_db().ingest_batches.find_one({"_id": batch_id})
     if not b:
         raise HTTPException(404, "Batch not found")
@@ -281,12 +358,14 @@ async def add_batch_files(batch_id: str, files: list[UploadFile] = File(...), re
 
 async def _ingest_into_batch(b: dict, files: list[UploadFile], record_type: Optional[str]) -> list[dict]:
     out = []
+    ctx = {"data_classification": b.get("data_classification"), "scope": b.get("scope") or {}, "seal": b.get("seal")}
     for f in files:
         data = await f.read()
         token = studio.STAGING.set({"batch_id": b["_id"], "mode": b.get("mode", "review"), "user": b.get("created_by")})
         try:
-            res = ingest_file(f.filename, data, _source_id(f.filename), _rt(record_type))
-            studio.register_direct(b["_id"], f.filename, _source_id(f.filename), res)
+            with _loading(ctx):
+                res = ingest_file(f.filename, data, _source_id(f.filename), _rt(record_type))
+                studio.register_direct(b["_id"], f.filename, _source_id(f.filename), res)
             out.append({"file": f.filename, "results": res})
         except Exception as e:
             logging.exception("batch ingest failed")
@@ -339,6 +418,11 @@ def delete_batch(batch_id: str, body: dict = Body(...)):
         raise HTTPException(422, str(e))
 
 
+@app.get("/api/batches/{batch_id}/runs")
+def batch_runs(batch_id: str):
+    return list(get_db().publish_runs.find({"batch_id": batch_id}).sort("started_at", -1))
+
+
 @app.get("/api/objects/{object_id}/delete-preview")
 def object_delete_preview(object_id: str):
     try:
@@ -368,11 +452,6 @@ def publish_object(object_id: str, body: dict = Body(default={})):
         return studio.publish_batch(o["batch_id"], body.get("user") or "", only=[object_id])
     except ValueError as e:
         raise HTTPException(400, str(e))
-
-
-@app.get("/api/batches/{batch_id}/runs")
-def batch_runs(batch_id: str):
-    return list(get_db().publish_runs.find({"batch_id": batch_id}).sort("started_at", -1))
 
 
 @app.get("/api/objects/{object_id}")
@@ -436,10 +515,41 @@ def register_entity(object_id: str, body: dict = Body(...)):
         raise HTTPException(422, str(e))
 
 
+class ApiPull(BaseModel):
+    url: str
+    source: Optional[str] = None
+    kind: str = "api"  # "api" or "erp"
+    headers: dict[str, str] = {}
+    params: dict[str, Any] = {}
+    username: Optional[str] = None
+    password: Optional[str] = None
+    records_path: Optional[str] = None  # e.g. "d.results" or "data.items"
+    record_type: Optional[str] = None
+    classification: Optional[str] = None
+    opportunity_id: Optional[str] = None
+    sourcing_event_id: Optional[str] = None
+
+
+@app.post("/api/ingest/api")
+def ingest_from_api(req: ApiPull):
+    """Pull from a REST API or ERP OData endpoint (SAP, Dynamics, Oracle, NetSuite, Odoo...)."""
+    ctx = _load_ctx(req.classification, req.opportunity_id, req.sourcing_event_id, False)
+    try:
+        with _loading(ctx):
+            return pull_api(source_id=_source_id(req.source or req.url), url=req.url,
+                            source_type=req.kind, headers=req.headers, params=req.params,
+                            auth=(req.username, req.password) if req.username else None,
+                            records_path=req.records_path, record_type_hint=_rt(req.record_type))
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Source request failed: {e}")
+    except AIError as e:
+        raise HTTPException(502, str(e))
+
+
 # ---------------------------------------------------------------- entity registry, industry packs, data API
 @app.get("/api/entities")
 def entities():
-    """Every entity the platform knows (core + registered + packs) with domain, origin and record count."""
+    """Every entity the platform knows (packs + registered) with domain, module, seal and visible record count."""
     return registry.catalog()
 
 
@@ -485,7 +595,8 @@ def _data_call(fn, *a, **kw):
 @app.get("/api/entities/{entity}/records")
 def entity_records(entity: str, request: Request, q: Optional[str] = None, sort: Optional[str] = None, page: int = 1,
                    page_size: int = 50, layer: str = "gold", fields: Optional[str] = None):
-    """Rows of any entity. Filters: field=value or field__op=value (ne gt gte lt lte in contains exists); ext.key=value."""
+    """Rows of any entity the caller may see. Filters: field=value or field__op=value
+    (ne gt gte lt lte in contains exists); ext.key=value. Sealed fields are redacted until opening."""
     filters = {k: v for k, v in request.query_params.items() if k not in _RESERVED}
     return _data_call(dataapi.records, entity, filters=filters, q=q, sort=sort, page=page, page_size=page_size,
                       layer=layer, fields=fields.split(",") if fields else None)
@@ -530,97 +641,16 @@ def mapping_profiles():
     return studio.profiles()
 
 
-class ApiPull(BaseModel):
-    url: str
-    source: Optional[str] = None
-    kind: str = "api"  # "api" or "erp"
-    headers: dict[str, str] = {}
-    params: dict[str, Any] = {}
-    username: Optional[str] = None
-    password: Optional[str] = None
-    records_path: Optional[str] = None  # e.g. "d.results" or "data.items"
-    record_type: Optional[str] = None
-
-
-@app.post("/api/ingest/api")
-def ingest_from_api(req: ApiPull):
-    """Pull from a REST API or ERP OData endpoint (SAP, Dynamics, Oracle, NetSuite, Odoo...)."""
-    try:
-        return pull_api(source_id=_source_id(req.source or req.url), url=req.url,
-                        source_type=req.kind, headers=req.headers, params=req.params,
-                        auth=(req.username, req.password) if req.username else None,
-                        records_path=req.records_path,
-                        record_type_hint=_rt(req.record_type))
-    except httpx.HTTPError as e:
-        raise HTTPException(502, f"Source request failed: {e}")
-    except AIError as e:
-        raise HTTPException(502, str(e))
-
-
-@app.post("/api/ingest/iot/{source}")
-def iot_push(source: str, payload: Any = Body(...)):
-    """Devices / gateways POST JSON readings here (one object or a list)."""
-    return ingest_iot(_source_id(source), payload)
-
-
-class MqttReq(BaseModel):
-    source: str
-    host: str
-    topic: str
-    port: int = 1883
-    username: Optional[str] = None
-    password: Optional[str] = None
-
-
-@app.post("/api/ingest/mqtt/start")
-def mqtt_start(req: MqttReq):
-    sid = _source_id(req.source)
-    if sid in _mqtt:
-        return {"status": "already running", "source": sid}
-    sub = MqttSubscriber(sid, req.host, req.topic, req.port, req.username, req.password)
-    sub.start()
-    _mqtt[sid] = sub
-    return {"status": "subscribed", "source": sid, "topic": req.topic}
-
-
-@app.post("/api/ingest/mqtt/stop/{source}")
-def mqtt_stop(source: str):
-    sub = _mqtt.pop(_source_id(source), None)
-    if not sub:
-        raise HTTPException(404, "No such subscription")
-    sub.stop()
-    return {"status": "stopped"}
-
-
-# ---------------- Data access ----------------
-
 @app.get("/api/sources")
 def sources():
-    return list(get_db().sources.find({}, {"_id": 1, "source_type": 1, "record_count": 1,
-                                           "last_ingested_at": 1}))
+    return list(get_db().sources.find({}, {"_id": 1, "source_type": 1, "record_count": 1, "last_ingested_at": 1}))
 
 
 @app.get("/api/mappings")
 def mappings():
-    return list(get_db().mappings.find({}, {"_id": 0}))
-
-
-@app.get("/api/records")
-def records(record_type: Optional[str] = None, sku: Optional[str] = None,
-            supplier: Optional[str] = None, source: Optional[str] = None,
-            limit: int = Query(100, le=1000), skip: int = 0):
-    q: dict[str, Any] = {}
-    if record_type:
-        q["record_type"] = _rt(record_type)
-    if sku:
-        q["sku"] = sku
-    if supplier:
-        q["supplier"] = supplier
-    if source:
-        q["source_id"] = source
-    db = get_db()
-    return {"total": db.records.count_documents(q),
-            "items": list(db.records.find(q, {"_id": 0}).skip(skip).limit(limit))}
+    """Learned column mappings per table layout (column names and fields only, no values)."""
+    return list(get_db().mappings.find({}, {"_id": 0, "fingerprint": 1, "columns": 1, "mapping": 1, "provider": 1,
+                                            "created_at": 1}))
 
 
 @app.get("/api/data/sources")
@@ -661,75 +691,49 @@ def data_delete_all(body: DeleteRequest):
     return _delete(None, body)
 
 
-# ---------------- Analytics & AI ----------------
-
-@app.get("/api/analytics/overview")
-def overview():
-    return analytics.overview()
-
-
-@app.get("/api/analytics/{name}")
-def analytic(name: str):
-    fns = {"inventory": analytics.inventory_summary, "suppliers": analytics.supplier_performance,
-           "shipments": analytics.shipment_summary, "demand": analytics.demand_summary,
-           "iot": analytics.sensor_anomalies}
-    if name not in fns:
-        raise HTTPException(404, f"Unknown analytic. Options: {', '.join(fns)}")
-    return fns[name]()
+# ---------------------------------------------------------------- documents (object store)
+@app.get("/api/documents")
+def documents_list(limit: int = Query(200, le=1000)):
+    """Received files the caller may know about: hash, name, classification, sealed or not."""
+    return documents.listing(limit)
 
 
-# ---------------- Maestro-SC (depot / maintenance) ----------------
-
-@app.get("/maestro")
-def maestro_page():
-    return FileResponse(WEB / "maestro.html")
-
-
-@app.get("/static/admin.js", include_in_schema=False)
-def admin_js():
-    return FileResponse(WEB / "admin.js", media_type="text/javascript")
+@app.get("/api/documents/{sha256}")
+def document_meta(sha256: str):
+    try:
+        return documents.get(sha256)
+    except KeyError:
+        raise HTTPException(404, "Document not found")
 
 
-@app.get("/static/studio.js", include_in_schema=False)
-def studio_js():
-    return FileResponse(WEB / "studio.js", media_type="text/javascript")
+@app.get("/api/documents/{sha256}/content")
+def document_content(sha256: str):
+    """The original file. 403 above the caller's clearance, outside their teams, or sealed before opening."""
+    try:
+        data, d = documents.content(sha256)
+    except KeyError:
+        raise HTTPException(404, "Document not found")
+    return Response(data, media_type=d.get("mime") or "application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{d.get("filename") or sha256}"'})
 
 
-@app.get("/static/amxg.js", include_in_schema=False)
-def amxg_js():
-    return FileResponse(WEB / "amxg.js", media_type="text/javascript")
+# ---------------------------------------------------------------- audit and AI call log
+@app.get("/api/audit")
+def audit_log(limit: int = Query(100, le=1000), before: Optional[int] = None):
+    """Audit entries, newest first, with seq, prev_hash and hash."""
+    return audit.entries(limit, before)
 
 
-@app.get("/api/maestro/gates")
-def maestro_gates():
-    return [{"gate": g, "gate_number": pdm.GATE_NUMBER[g], "is_queue": pdm.IS_QUEUE[g]} for g in pdm.GATE_ORDER]
+@app.get("/api/audit/verify")
+def audit_verify():
+    """Walk the hash chain; report the first break (edited, missing or inserted entry) and check the anchors."""
+    return audit.verify()
 
 
-@app.get("/api/maestro/gate/{gate}")
-def maestro_gate(gate: str, last_n: int = Query(pdm.LAST_N, ge=1, le=24)):
-    if gate not in pdm.GATE_ORDER:
-        raise HTTPException(404, f"Unknown gate. Options: {', '.join(pdm.GATE_ORDER)}")
-    return pdm.gate_graph(gate, last_n)
-
-
-@app.get("/api/maestro/machine")
-def maestro_machine(last_n: int = Query(pdm.LAST_N, ge=1, le=24)):
-    return pdm.machine(last_n)
-
-
-@app.get("/api/maestro/docks")
-def maestro_docks():
-    return pdm.dock_overview()
-
-
-@app.get("/api/maestro/fleet")
-def maestro_fleet():
-    return pdm.fleet_health()
-
-
-@app.get("/api/maestro/alerts")
-def maestro_alerts():
-    return pdm.alerts()
+@app.get("/api/ai/calls")
+def ai_calls(limit: int = Query(100, le=1000)):
+    """Every AI call, sent or refused by the classification gate. Payloads above your clearance are withheld."""
+    return gate.calls(limit)
 
 
 # ---------------------------------------------------------------- Alert Center
@@ -781,251 +785,7 @@ def admin_alerts_notify(body: dict = Body(default={})):
     return alerts.notify(test=bool(body.get("test")))
 
 
-@app.get("/api/maestro/modules")
-def maestro_modules():
-    """Which data-driven modules (AMXG, docks/gates/machine, fleet) to show: loaded data or an admin switch."""
-    return modules.visibility()
-
-
-@app.put("/api/admin/modules")
-def admin_modules(body: dict = Body(...)):
-    try:
-        return modules.set_modes(body, _admin())
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-
-
-# ---------------------------------------------------------------- AMXG modules
-@app.get("/api/amxg/hub")
-def amxg_hub():
-    return amxg.hub()
-
-
-@app.get("/api/amxg/events")
-def amxg_events():
-    return amxg.events()
-
-
-@app.post("/api/amxg/events/{event_id}")
-def amxg_event_update(event_id: str, body: dict = Body(...)):
-    try:
-        return amxg.update_event(event_id, body.get("state", "acknowledged"), body.get("user") or "unknown",
-                                 body.get("assignee"), body.get("note"))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.get("/api/amxg/timelines")
-def amxg_timelines(filter: str = Query("all", pattern="^(all|in_work|delivered|incoming)$")):
-    return amxg.timelines(filter)
-
-
-@app.get("/api/amxg/tiered")
-def amxg_tiered():
-    return amxg.tiered()
-
-
-@app.get("/api/amxg/status")
-def amxg_status():
-    return amxg.status_report()
-
-
-@app.get("/api/amxg/dockboard")
-def amxg_dockboard():
-    return amxg.dockboard()
-
-
-@app.get("/api/amxg/bom")
-def amxg_bom(asset: Optional[str] = None):
-    return amxg.bom(asset or None)
-
-
-@app.get("/api/amxg/script/{asset}")
-def amxg_script(asset: str, gate: Optional[str] = None):
-    return amxg.gate_script(asset, gate)
-
-
-@app.post("/api/amxg/script/{asset}/close")
-def amxg_close(asset: str, body: dict = Body(...)):
-    try:
-        return amxg.close_task(asset, body["task_id"], body.get("user") or "unknown")
-    except KeyError:
-        raise HTTPException(404, "task not found")
-
-
-@app.post("/api/amxg/script/{asset}/found-work")
-def amxg_found(asset: str, body: dict = Body(...)):
-    try:
-        return amxg.add_found_work(asset, body.get("gate"), body.get("work_package"), body.get("task"), body.get("skill", ""),
-                                   int(body.get("start_day") or 0), int(body.get("days") or 0), float(body.get("hours") or 0),
-                                   body.get("user") or "unknown", body.get("part_number") or None)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-# ---------------- Supply analysis (risk) ----------------
-
-@app.get("/supply")
-def supply_page():
-    return FileResponse(WEB / "supply.html")
-
-
-@app.get("/api/supply/overview")
-def supply_overview():
-    return supply_risk.overview()
-
-
-@app.get("/api/supply/suppliers")
-def supply_suppliers():
-    return supply_risk.suppliers()
-
-
-@app.get("/api/supply/supplier")
-def supply_supplier(name: str):
-    try:
-        return supply_risk.supplier(name)
-    except KeyError:
-        raise HTTPException(404, "Unknown supplier")
-
-
-@app.get("/api/supply/network")
-def supply_network():
-    return supply_risk.network()
-
-
-@app.get("/api/supply/coverage")
-def supply_coverage(buffer_days: float = Query(7, ge=0, le=180)):
-    return supply_risk.coverage(buffer_days)
-
-
-@app.get("/api/supply/delivery")
-def supply_delivery():
-    return supply_risk.delivery()
-
-
-@app.get("/api/supply/scenarios")
-def supply_scenarios():
-    return supply_risk.scenarios()
-
-
-@app.post("/api/supply/whatif")
-def supply_whatif(body: dict = Body(default={})):
-    try:
-        return supply_risk.whatif(float(body.get("delay_days") or 0), float(body.get("demand_pct") or 0),
-                                  float(body.get("inventory_loss_pct") or 0), body.get("scenario_id") or None,
-                                  int(body["horizon_days"]) if body.get("horizon_days") else None)
-    except KeyError:
-        raise HTTPException(404, "Scenario not found")
-
-
-@app.get("/api/supply/decisions")
-def supply_decisions():
-    return supply_risk.decisions()
-
-
-@app.post("/api/supply/decisions")
-def supply_decide(body: dict = Body(...)):
-    try:
-        return supply_risk.record_decision(body, body.get("user") or "")
-    except ValueError as e:
-        raise HTTPException(422, str(e))
-
-
-@app.get("/api/supply/plans")
-def supply_plans(supplier: Optional[str] = None):
-    return supply_risk.plans(supplier)
-
-
-class PlanIn(BaseModel):
-    supplier: str
-    strategy: str
-    action: str
-    owner: Optional[str] = None
-    due: Optional[str] = None
-    target_rating: Optional[int] = None
-    user: str
-
-
-@app.post("/api/supply/plans")
-def supply_plan_create(body: PlanIn):
-    try:
-        return supply_risk.create_plan(body.model_dump(), body.user)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-class PlanStatus(BaseModel):
-    status: str
-    user: str
-    note: str = ""
-
-
-@app.post("/api/supply/plans/{pid}/status")
-def supply_plan_status(pid: str, body: PlanStatus):
-    try:
-        return supply_risk.update_plan(pid, body.status, body.user, body.note)
-    except KeyError:
-        raise HTTPException(404, "Unknown plan")
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-# ---------------- External risk feeds ----------------
-
-@app.get("/api/feeds")
-def feeds_list():
-    return {"running": risk_feeds.is_running(), "feeds": risk_feeds.feeds(),
-            "schedule": {"enabled": os.getenv("RISK_FEEDS_ENABLED", "true").lower() == "true",
-                         "hour_utc": int(os.getenv("RISK_FEEDS_HOUR", "2"))}}
-
-
-class FeedRun(BaseModel):
-    user: str = "manual"
-    wait: bool = False   # True: run now and return the results (used by tests and scripts)
-
-
-@app.post("/api/feeds/run-all")
-def feeds_run_all(body: FeedRun):
-    if body.wait:
-        return risk_feeds.run_all(body.user or "manual")
-    return risk_feeds.run_in_background(body.user or "manual")
-
-
-@app.post("/api/feeds/{feed_id}/run")
-def feeds_run(feed_id: str, body: FeedRun):
-    try:
-        if body.wait:
-            return risk_feeds.run_feed(feed_id, body.user or "manual")
-        return risk_feeds.run_in_background(body.user or "manual", feed_id)
-    except KeyError:
-        raise HTTPException(404, "Unknown feed")
-
-
-class FeedSetting(BaseModel):
-    enabled: bool
-    user: str
-
-
-@app.put("/api/feeds/{feed_id}")
-def feeds_set(feed_id: str, body: FeedSetting):
-    try:
-        return risk_feeds.set_enabled(feed_id, body.enabled, body.user)
-    except KeyError:
-        raise HTTPException(404, "Unknown feed")
-
-
-@app.get("/api/supply/signals")
-def supply_signals():
-    return supply_risk.signals_view()
-
-
-# ---------------- Data governance ----------------
-
-@app.get("/governance")
-def governance_page():
-    return FileResponse(WEB / "governance.html")
-
-
+# ---------------------------------------------------------------- data governance
 @app.get("/api/governance/overview")
 def gov_overview():
     return governance.overview()
@@ -1045,16 +805,16 @@ def gov_stage(name: str):
 
 
 @app.get("/api/governance/config")
-def gov_config():
+def gov_config_get():
     """Active governance rules, including those of registered entities and packs."""
     cfg = governance.config()
     return {k: cfg.get(k) for k in ("version", "weights", "grades", "confidence", "quarantine_sla_days", "drift_threshold_pct",
                                     "gold_target_pct", "domains", "required", "keys", "hard_keys", "enums", "ranges",
-                                    "freshness", "products", "asset_id_pattern")}
+                                    "freshness", "products")}
 
 
 @app.put("/api/governance/config")
-def gov_config(changes: dict = Body(...), user: str = Query("governance-council")):
+def gov_config_put(changes: dict = Body(...), user: str = Query("governance-council")):
     try:
         return governance.update_config(changes, user)
     except ValueError as e:
@@ -1101,26 +861,12 @@ def gov_close(qid: str, body: Resolution):
         raise HTTPException(400, str(e))
 
 
-@app.get("/api/governance/records")
-def gov_records(grade: Optional[str] = None, layer: Optional[str] = None, record_type: Optional[str] = None,
-                limit: int = Query(100, le=1000)):
-    q: dict[str, Any] = {}
-    if grade:
-        q["trust.grade"] = grade
-    if layer:
-        q["layer"] = layer
-    if record_type:
-        q["record_type"] = record_type
-    return list(get_db().records.find(q, {"_id": 0, "cleaning": 0}).limit(limit))
-
-
 @app.get("/api/governance/drill")
 def gov_drill(product: Optional[str] = None, record_type: Optional[str] = None, layer: Optional[str] = None,
               grade: Optional[str] = None, issue: Optional[str] = None, source: Optional[str] = None,
-              batch: Optional[str] = None, asset: Optional[str] = None, gold: bool = False,
-              skip: int = 0, limit: int = Query(100, le=500)):
+              batch: Optional[str] = None, gold: bool = False, skip: int = 0, limit: int = Query(100, le=500)):
     try:
-        return governance.drill(product, record_type, layer, grade, issue, source, batch, asset, gold, skip, limit)
+        return governance.drill(product, record_type, layer, grade, issue, source, batch, gold, skip, limit)
     except KeyError:
         raise HTTPException(404, "Unknown product")
 
@@ -1129,7 +875,7 @@ def gov_drill(product: Optional[str] = None, record_type: Optional[str] = None, 
 def gov_record(rid: str):
     try:
         return governance.record_detail(rid)
-    except Exception:
+    except KeyError:
         raise HTTPException(404, "Unknown record")
 
 
@@ -1175,49 +921,46 @@ def gov_decide(did: str, action: str, body: DecisionAction):
         raise HTTPException(409, str(e))
 
 
+# ---------------------------------------------------------------- Ask Pioneer (AI, behind the gate)
 class Question(BaseModel):
     question: str
 
 
 @app.post("/api/ask")
 def ask(q: Question):
-    """Ask a supply-chain question in plain language; answered from your data."""
-    ov = analytics.overview()
-    samples = {}
-    proj = {"_id": 0, "batch_id": 0, "row_hash": 0, "cleaning": 0, "trust.issues": 0, "trust.dims": 0}
-    for rt in ov["record_counts"]:
-        flt = governance.gold_query({"record_type": rt}) if governance.governed() else {"record_type": rt}
-        samples[rt] = list(get_db().records.find(flt, proj).limit(15))
-    context = {"kpis": ov["kpis"], "record_counts": ov["record_counts"],
-               "below_reorder_point": ov["inventory"]["below_reorder_point"][:30],
-               "suppliers": ov["suppliers"]["suppliers"][:30],
-               "late_po_lines": ov["suppliers"]["late_lines"][:30],
-               "delayed_shipments": ov["shipments"]["delayed"][:30],
-               "top_demand": ov["demand"]["top_skus"],
-               "sensor_anomalies": ov["iot"]["anomalies"][:30],
-               "samples": samples}
-    if ov["record_counts"].get("gate_event") or ov["record_counts"].get("asset_status"):
-        m = pdm.machine()
-        context["depot"] = {
-            "as_of": pdm.as_of(), "machine_last6": m["gates"], "total_avg_days": m["total_avg_days"],
-            "last6_flow_days": m["last_n_flow_days"], "aircraft_in_work": pdm.dock_overview()["aircraft"],
-            "alerts": pdm.alerts()["items"][:40],
-            "fleet": [{k: a[k] for k in ("asset_id", "status", "mc_rate", "mtbm_actual", "mtbm_target")}
-                      | {"weakest_subsystems": a["subsystems"][:3]} for a in pdm.fleet_health()["assets"]],
-        }
-        for k in ("gate_event", "asset_flow", "subsystem_health", "sensor_reading"):
-            samples.pop(k, None)
+    """Ask a question in plain language; answered from the governed data the caller may see.
+    The context is built through access.py (sealed values are already redacted); its
+    classification is the highest of the records used, and the AI gate decides whether it may go
+    out. A refused call is answered by the rules-only path."""
+    registry.ensure_loaded()
+    samples, classes = {}, []
+    for e in registry.catalog():
+        if not e["records"]:
+            continue
+        try:
+            rows = dataapi.records(e["name"], page_size=15)["rows"]
+        except (KeyError, ValueError):
+            continue
+        if rows:
+            samples[e["name"]] = rows
+            classes += [r["_meta"]["classification"] for r in rows]
     products = governance.products() if governance.governed() else []
-    context["data_trust"] = [{k: p[k] for k in ("name", "grade", "score", "certification", "trust_label")}
-                             for p in products]
+    context = {"records_visible": {e["name"]: e["records"] for e in registry.catalog() if e["records"]},
+               "samples": samples,
+               "data_trust": [{k: p[k] for k in ("name", "grade", "score", "certification", "trust_label")} for p in products]}
     provider = get_provider()
-    try:
-        result = provider.answer(q.question, context).model_dump()
-    except AIError as e:
-        raise HTTPException(502, str(e))
+    ctx_class = access.highest(*classes) if classes else access.DEFAULT_CLASSIFICATION
+    with gate.classified(ctx_class):
+        try:
+            result = provider.answer(q.question, {"kpis": context["records_visible"], **context}).model_dump()
+            model = getattr(provider, "model", provider.name)
+        except AIError as e:
+            result = RuleBasedProvider().answer(q.question, {"kpis": context["records_visible"]}).model_dump()
+            result["key_findings"].insert(0, f"AI not used: {e}")
+            model = "rules"
     trust = governance.overall_trust() if products else {"score": None, "grade": None}
     data = {**trust, "products": context["data_trust"]}
-    if provider.name == "rules":
+    if model == "rules":
         result["confidence"] = None
-    decision = governance.record_decision(q.question, result, data, getattr(provider, "model", provider.name))
+    decision = governance.record_decision(q.question, result, data, model, ctx_class)
     return {**result, "decision": {k: decision[k] for k in ("id", "gate", "status", "data_trust", "model")}}
