@@ -1,0 +1,50 @@
+{
+ "d": {
+  "results": [
+   {
+    "__metadata": {
+     "type": "ZRATES.Rate"
+    },
+    "RateClass": "LAB-MQ",
+    "Amount": 94,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance"
+   },
+   {
+    "__metadata": {
+     "type": "ZRATES.Rate"
+    },
+    "RateClass": "LAB-AS",
+    "Amount": 78,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance"
+   },
+   {
+    "__metadata": {
+     "type": "ZRATES.Rate"
+    },
+    "RateClass": "LAB-AJ",
+    "Amount": 88,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance"
+   },
+   {
+    "__metadata": {
+     "type": "ZRATES.Rate"
+    },
+    "RateClass": "LAB-DJ",
+    "Amount": 91,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance"
+   }
+  ]
+ }
+}

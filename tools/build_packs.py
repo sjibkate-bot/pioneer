@@ -56,10 +56,10 @@ evt_id = lambda req=True: f("sourcing_event_id", T, "Sourcing event this belongs
 bv_id = lambda req=True: f("bid_version_id", T, "Bid version (revision)", ["bidversion", "revisionid"], req)
 version = lambda: f("version", NUM, "Version number; a change writes a new version", ["ver", "rev", "versionno"], mn=1)
 facility = lambda req=False: f("facility_id", T, "Own facility (organisation of kind own_facility)", ["facility", "site", "plant", "depot"], req)
-part = lambda req=False: f("part_number", T, "Part number", ["partno", "pn", "partnumber", "item", "itemno", "material"], req)
-desc = lambda: f("description", T, "Description", ["desc", "itemdescription", "nomenclature", "text"])
+part = lambda req=False: f("part_number", T, "Part number", ["partno", "pn", "partnumber", "item", "itemno", "material", "matnr", "itemcode"], req)
+desc = lambda: f("description", T, "Description", ["desc", "itemdescription", "nomenclature", "text", "maktx", "itemname"])
 qty = lambda req=False: f("quantity", NUM, "Quantity", ["qty", "quantity", "orderqty", "requiredqty"], req, mn=0)
-uom = lambda: f("uom", T, "Unit of measure", ["unit", "unitofmeasure", "um"])
+uom = lambda: f("uom", T, "Unit of measure", ["unit", "unitofmeasure", "um", "meins"])
 currency = lambda: f("currency", T, "Currency (ISO 4217)", ["curr", "ccy", "currencycode"])
 rate_class = lambda: f("rate_class", T, "Rate class used to look up the hourly rate", ["rateclass", "rateclasscode"])
 rcc = lambda: f("rcc", T, "Resource control centre (work centre code)", ["rcc", "resourcecontrolcenter", "workcentercode"])
@@ -156,12 +156,12 @@ core += [
     ent("machine_rate", "Machine rate", "facility", ["rate_class", "effective_from"], rate_fields(), desc="Effective-dated machine rate"),
     ent("tool_rate", "Tool rate", "facility", ["rate_class", "effective_from"], rate_fields(), desc="Effective-dated tool rate"),
     ent("material_item", "Material item", "facility", ["part_number"], [
-        part(True), desc(), f("ui", T, "Unit of issue", ["unitofissue", "ui"]),
-        f("unit_cost", NUM, "Cost per unit", ["unitcost", "cost", "price", "unitprice"], mn=0), currency(),
-        f("on_hand", NUM, "Quantity on hand", ["onhand", "stock", "qtyonhand"], mn=0),
+        part(True), desc(), f("ui", T, "Unit of issue", ["unitofissue", "ui", "meins", "uom"]),
+        f("unit_cost", NUM, "Cost per unit", ["unitcost", "cost", "price", "unitprice", "stprs", "verpr", "netpr"], mn=0), currency(),
+        f("on_hand", NUM, "Quantity on hand", ["onhand", "stock", "qtyonhand", "labst", "unrestricted"], mn=0),
         f("expected_receipt_qty", NUM, "Quantity on order", ["onorder", "dueinqty"], mn=0),
         f("expected_receipt_date", DT, "Expected receipt date", ["duein", "expecteddate", "eta"]),
-        f("lead_time_days", NUM, "Lead time in days", ["leadtime", "leadtimedays"], mn=0),
+        f("lead_time_days", NUM, "Lead time in days", ["leadtime", "leadtimedays", "plifz"], mn=0),
     ]),
     ent("capacity_slot", "Capacity slot", "facility", ["work_center_id", "slot_date"], [
         f("work_center_id", T, "Work centre identifier", ["workcenter", "workcentre", "wc"], True),

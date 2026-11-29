@@ -639,7 +639,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     },
     {
@@ -682,7 +684,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     },
     {
@@ -760,7 +764,9 @@
       "partnumber",
       "item",
       "itemno",
-      "material"
+      "material",
+      "matnr",
+      "itemcode"
      ]
     },
     {
@@ -771,7 +777,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     }
    ]
@@ -947,7 +955,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     }
    ]
@@ -1251,7 +1261,9 @@
       "partnumber",
       "item",
       "itemno",
-      "material"
+      "material",
+      "matnr",
+      "itemcode"
      ],
      "required": true
     },
@@ -1263,7 +1275,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     },
     {
@@ -1272,7 +1286,9 @@
      "description": "Unit of issue",
      "synonyms": [
       "unitofissue",
-      "ui"
+      "ui",
+      "meins",
+      "uom"
      ]
     },
     {
@@ -1283,7 +1299,10 @@
       "unitcost",
       "cost",
       "price",
-      "unitprice"
+      "unitprice",
+      "stprs",
+      "verpr",
+      "netpr"
      ],
      "min": 0
     },
@@ -1304,7 +1323,9 @@
      "synonyms": [
       "onhand",
       "stock",
-      "qtyonhand"
+      "qtyonhand",
+      "labst",
+      "unrestricted"
      ],
      "min": 0
     },
@@ -1334,7 +1355,8 @@
      "description": "Lead time in days",
      "synonyms": [
       "leadtime",
-      "leadtimedays"
+      "leadtimedays",
+      "plifz"
      ],
      "min": 0
     }
@@ -1782,7 +1804,9 @@
       "partnumber",
       "item",
       "itemno",
-      "material"
+      "material",
+      "matnr",
+      "itemcode"
      ]
     },
     {
@@ -1793,7 +1817,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     },
     {
@@ -1816,7 +1842,8 @@
      "synonyms": [
       "unit",
       "unitofmeasure",
-      "um"
+      "um",
+      "meins"
      ]
     },
     {
@@ -2590,7 +2617,9 @@
       "desc",
       "itemdescription",
       "nomenclature",
-      "text"
+      "text",
+      "maktx",
+      "itemname"
      ]
     },
     {
@@ -2660,7 +2689,9 @@
       "partnumber",
       "item",
       "itemno",
-      "material"
+      "material",
+      "matnr",
+      "itemcode"
      ],
      "required": true
     },
@@ -3784,7 +3815,8 @@
      "synonyms": [
       "unit",
       "unitofmeasure",
-      "um"
+      "um",
+      "meins"
      ]
     },
     {
@@ -4077,7 +4109,8 @@
      "synonyms": [
       "unit",
       "unitofmeasure",
-      "um"
+      "um",
+      "meins"
      ]
     },
     {
