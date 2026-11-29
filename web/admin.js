@@ -1,11 +1,12 @@
-// Admin console (M_12) and "my account". Loaded before the main Maestro script; uses its
-// helpers ($, esc, dt, api, ME) at call time.
+// Admin console and "my account" (copied from Maestro-SC). Loaded before the main Pioneer script
+// (web/pioneer.html); uses its helpers ($, esc, dt, api, ME, loadAlerts) at call time.
 (() => {
 const send = (url, method, body) => fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined})
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
-const head = (title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">M_12 // Admin console</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
+const head = (title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">Admin console</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
 const STATUS = {ACTIVE: "good", PENDING: "warning", DISABLED: "", REJECTED: "critical"};
-const TABS = [["requests", "Access requests"], ["users", "Users"], ["groups", "Groups & modules"], ["resets", "Passcode resets"], ["log", "Sign-in log"], ["modules", "Industry & modules"], ["alerts", "Alert rules"]];
+const TABS = [["requests", "Access requests"], ["users", "Users & clearances"], ["teams", "Teams (need-to-know)"], ["groups", "Groups & modules"], ["resets", "Passcode resets"], ["log", "Sign-in log"], ["modules", "Packs & demo data"], ["alerts", "Alert rules"]];
+const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
 
 async function viewAdmin(v) {
   if (!(ME.modules || []).includes("admin")) { v.innerHTML = head("ADMIN CONSOLE") + '<p class="empty">Administrators only.</p>'; return; }
@@ -38,22 +39,44 @@ async function viewAdmin(v) {
   }
 
   if (tab === "users") {
-    B.innerHTML = `<div class="panel" style="padding:0;overflow:auto"><table><tr><th>User</th><th>Department</th><th>Status</th><th>Role</th><th>Groups</th><th>Last sign-in</th><th></th></tr>
+    B.innerHTML = `<p style="color:var(--ink2)">Groups give modules (which screens). Clearances give classifications (which records): CUI also needs <i>CUI trained</i>, ITAR also needs <i>US person</i>. <i>Organisation-wide</i> sees every opportunity and sourcing event, not only those of the user's teams. Administrators get no data access of their own.</p>
+      <div class="panel" style="padding:0;overflow:auto"><table><tr><th>User</th><th>Department</th><th>Status</th><th>Role</th><th>Groups</th><th>Clearances</th><th>Last sign-in</th><th></th></tr>
       ${users.filter(u => u.status !== "PENDING").map(u => `<tr data-u="${esc(u.username)}"><td><b>${esc(u.username)}</b><div style="color:var(--muted);font-size:12px">${esc(u.email)}</div></td>
         <td>${esc(u.department)}</td><td><span class="tag ${STATUS[u.status] || ""}">${esc(u.status)}</span>${u.locked_until && new Date(u.locked_until) > new Date() ? ' <span class="tag critical">LOCKED</span>' : ""}</td>
         <td><select class="role" ${u.status === "REJECTED" ? "disabled" : ""}><option ${u.role === "USER" ? "selected" : ""} value="USER">User</option><option ${u.role === "ADMIN" ? "selected" : ""} value="ADMIN">Administrator</option></select></td>
-        <td style="min-width:260px">${groupBoxes(u.groups || [], "g-" + u.username)}</td><td>${u.last_login ? new Date(u.last_login).toLocaleString() : "never"}</td>
+        <td style="min-width:220px">${groupBoxes(u.groups || [], "g-" + u.username)}</td>
+        <td style="min-width:240px;font-size:12px">${LEVELS.map(c => `<label style="display:inline-flex;gap:4px;margin:2px 8px 2px 0"><input type="checkbox" name="c-${esc(u.username)}" value="${c}" ${(u.clearances || []).includes(c) ? "checked" : ""}>${c}</label>`).join("")}<br>
+          ${[["cui_trained", "CUI trained"], ["us_person", "US person"], ["org_wide", "Organisation-wide"]].map(([k, l]) => `<label style="display:inline-flex;gap:4px;margin:2px 8px 2px 0"><input type="checkbox" class="${k}" ${u[k] ? "checked" : ""}>${l}</label>`).join("")}</td>
+        <td>${u.last_login ? new Date(u.last_login).toLocaleString() : "never"}</td>
         <td style="white-space:nowrap"><button class="plain save" style="padding:3px 8px;font-size:10px">Save</button>
           ${u.status === "ACTIVE" ? `<button class="plain dis" style="padding:3px 8px;font-size:10px;color:var(--critical)">Disable</button>` : u.status === "DISABLED" || u.status === "REJECTED" ? `<button class="plain ena" style="padding:3px 8px;font-size:10px">Enable</button>` : ""}
           <button class="plain code" style="padding:3px 8px;font-size:10px" title="Issue a one-time reset code">Reset code</button></td></tr>`).join("")}</table></div>`;
     B.querySelectorAll("tr[data-u]").forEach(tr => {
       const u = tr.dataset.u, patch = async body => { try { await send(`/api/admin/users/${encodeURIComponent(u)}`, "PATCH", body); await viewAdmin(v); msg(`${u} updated`); } catch (e) { msg(e.message, true); } };
-      tr.querySelector(".save").onclick = () => patch({role: tr.querySelector(".role").value, groups: [...tr.querySelectorAll(`input[name="g-${CSS.escape(u)}"]:checked`)].map(x => x.value)});
+      tr.querySelector(".save").onclick = () => patch({role: tr.querySelector(".role").value, groups: [...tr.querySelectorAll(`input[name="g-${CSS.escape(u)}"]:checked`)].map(x => x.value),
+        clearances: [...tr.querySelectorAll(`input[name="c-${CSS.escape(u)}"]:checked`)].map(x => x.value),
+        cui_trained: tr.querySelector(".cui_trained").checked, us_person: tr.querySelector(".us_person").checked, org_wide: tr.querySelector(".org_wide").checked});
       const d = tr.querySelector(".dis"), e = tr.querySelector(".ena");
       if (d) d.onclick = () => confirm(`Disable ${u}? Their sessions end now.`) && patch({status: "DISABLED"});
       if (e) e.onclick = () => patch({status: "ACTIVE"});
       tr.querySelector(".code").onclick = () => issueCode(u);
     });
+  }
+
+  if (tab === "teams") {
+    const T = await api("/api/admin/teams");
+    const line = t => (t.members || []).map(m => `${m.username}:${m.role}`).join(", ");
+    B.innerHTML = `<p style="color:var(--ink2)">A record scoped to an opportunity or sourcing event is visible only to its team (and to organisation-wide users). Role <b>opener</b> may open a sealed sourcing event after its opening time. Every change is audited. Members are written <span class="mono">username:role</span>, separated by commas.</p>
+      <div class="panel" style="padding:0;overflow:auto"><table><tr><th>Kind</th><th>Opportunity / event</th><th>Members</th><th>Changed</th><th></th></tr>
+      ${T.map(t => `<tr data-k="${esc(t.kind)}" data-id="${esc(t.scope_id)}"><td>${esc(t.kind.replace("_", " "))}</td><td class="mono">${esc(t.scope_id)}</td>
+        <td><input class="mem" value="${esc(line(t))}" style="width:100%;min-width:320px"></td><td style="font-size:12px">${esc(t.updated_by)}<br>${dt(t.updated_at)}</td>
+        <td><button class="plain save" style="padding:3px 8px;font-size:10px">Save</button></td></tr>`).join("") || '<tr><td colspan=5 class="empty">No teams yet</td></tr>'}</table></div>
+      <div class="panel"><h2 class="mono">New team</h2><div class="row"><select id="tk"><option value="opportunity">Opportunity</option><option value="sourcing_event">Sourcing event</option></select>
+        <input id="tid" placeholder="e.g. OPP-2026-0147"><input id="tm" placeholder="bid.manager:owner, engineer.one:engineering" style="flex:1"><button id="tadd">Save team</button></div></div>`;
+    const parse = txt => txt.split(",").map(x => x.trim()).filter(Boolean).map(x => { const [username, role] = x.split(":"); return {username: username.trim(), role: (role || "member").trim()}; });
+    const save = async (kind, id, txt) => { try { await send(`/api/admin/teams/${kind}/${encodeURIComponent(id)}`, "PUT", {members: parse(txt)}); await viewAdmin(v); msg(`Team for ${id} saved`); } catch (e) { msg(e.message, true); } };
+    B.querySelectorAll("tr[data-k]").forEach(tr => tr.querySelector(".save").onclick = () => save(tr.dataset.k, tr.dataset.id, tr.querySelector(".mem").value));
+    $("#tadd").onclick = () => $("#tid").value.trim() && save($("#tk").value, $("#tid").value.trim(), $("#tm").value);
   }
 
   if (tab === "groups") {
@@ -88,29 +111,23 @@ async function viewAdmin(v) {
   }
 
   if (tab === "modules") {
-    const [P, M] = await Promise.all([api("/api/packs"), api("/api/maestro/modules")]);
-    const yes = b => b ? '<span class="tag good">yes</span>' : '<span class="tag">no</span>';
-    B.innerHTML = `<div class="panel"><h2 class="mono">Industry packs</h2>
-      <p style="color:var(--ink2);margin-top:0">A pack adds the data types an industry uses (with their column names) and gives the Gold data products and owners in Governance that industry's names. Enabling a pack can't be undone from here.</p>
-      <table><tr><th>Pack</th><th>Adds data types</th><th>Renames in Governance</th><th>Status</th><th></th></tr>
+    const P = await api("/api/packs");
+    B.innerHTML = `<div class="panel"><h2 class="mono">Packs</h2>
+      <p style="color:var(--ink2);margin-top:0">The Pioneer core pack is always on. A pack adds an industry's fields and names (Defense: NSN, CAGE, FAR / DFARS, ITAR; Commercial: commercial names) and its AI and retention settings. Enabling a pack can't be undone from here.</p>
+      <table><tr><th>Pack</th><th>Adds</th><th>Status</th><th></th></tr>
       ${P.map(p => `<tr><td><b>${esc(p.name)}</b><div style="font-size:12px;color:var(--muted)">${esc(p.description)}</div></td>
-        <td style="font-size:12px">${p.entities.map(e => esc(e.label || e.name)).join(", ") || "—"}</td>
-        <td style="font-size:12px">${p.governance_labels.length ? p.governance_labels.length + " product(s)" : "—"}</td>
+        <td style="font-size:12px">${p.entities.length ? p.entities.length + " entities" : ""}${p.extends.length ? (p.entities.length ? "; " : "") + p.extends.map(x => `${esc(x.name)}: ${x.fields.map(esc).join(", ")}`).join("; ") : ""}</td>
         <td>${p.enabled ? `<span class="tag good">ENABLED</span><div style="font-size:11px;color:var(--muted)">${esc(p.enabled_by)} · ${new Date(p.enabled_at).toLocaleDateString()}</div>` : '<span class="tag">off</span>'}</td>
         <td>${p.enabled ? "" : `<button class="ghost" data-pack="${esc(p.id)}">Enable</button>`}</td></tr>`).join("")}</table></div>
-      <div class="panel"><h2 class="mono">Data-driven modules</h2>
-      <p style="color:var(--ink2);margin-top:0"><b>Auto</b> shows a module only when its kind of data is loaded, so a car maker doesn't see aircraft screens. <b>On</b> or <b>Off</b> overrides that for everyone. Who may open a module is still set by <a href="#admin/groups">groups</a>.</p>
-      <table><tr><th>Module</th><th>Data loaded</th><th>Shown now</th><th>Setting</th></tr>
-      ${Object.entries(M).map(([k, m]) => `<tr><td><b>${esc(m.label)}</b><div style="font-size:11px;color:var(--muted)">needs ${m.entities.map(esc).join(", ")}</div></td><td>${yes(m.has_data)}</td><td>${yes(m.visible)}</td>
-        <td><select data-mod="${k}">${["auto", "on", "off"].map(x => `<option value="${x}" ${m.mode === x ? "selected" : ""}>${x === "auto" ? "Auto (follow data)" : x === "on" ? "Always on" : "Always off"}</option>`).join("")}</select></td></tr>`).join("")}</table>
-      <button id="modSave" style="margin-top:10px">Save module settings</button></div>`;
+      <div class="panel"><h2 class="mono">Demo data</h2><p style="color:var(--ink2);margin-top:0">Loads the fictional data set (Northfield Precision Works, its customers, 90 RFQs, the worked bracket example, four sealed sourcing events with supplier quotes) through the normal ingestion path.</p>
+        <button id="demo">Load demo data</button></div>`;
     B.querySelectorAll("[data-pack]").forEach(b => b.onclick = async () => {
-      if (!confirm("Enable this industry pack? It adds its data types and renames the Gold products in Governance.")) return;
-      try { await send(`/api/packs/${b.dataset.pack}/enable`, "POST", {user: ME.username || localStorage.amxUser || "admin"}); await viewAdmin(v); msg("Pack enabled"); }
+      if (!confirm("Enable this pack? It adds its fields and names.")) return;
+      try { await send(`/api/packs/${b.dataset.pack}/enable`, "POST", {user: ME.username || "admin"}); await viewAdmin(v); msg("Pack enabled"); }
       catch (e) { msg(e.message, true); } });
-    $("#modSave").onclick = async () => {
-      const body = Object.fromEntries([...B.querySelectorAll("[data-mod]")].map(x => [x.dataset.mod, x.value]));
-      try { await send("/api/admin/modules", "PUT", body); location.reload(); } catch (e) { msg(e.message, true); } };
+    $("#demo").onclick = async () => { const b = $("#demo"); b.disabled = true; b.textContent = "Loading…";
+      try { const j = await send("/api/admin/demo-data", "POST", {user: ME.username || "admin"}); msg(`Demo data loaded: ${j.records} records from ${j.files} files`); }
+      catch (e) { msg(e.message, true); } b.disabled = false; b.textContent = "Load demo data"; };
   }
 
   if (tab === "alerts") {
@@ -118,21 +135,17 @@ async function viewAdmin(v) {
     const box = (name, val, on) => `<label style="display:inline-flex;gap:4px;margin:2px 12px 2px 0;font-size:13px"><input type="checkbox" name="${name}" value="${esc(val)}" ${on ? "checked" : ""}>${esc(val)}</label>`;
     const num = (name, label, help) => `<label style="display:block;margin:8px 0"><span class="mono" style="font-size:11px">${label}</span><br><input name="${name}" type="number" min="0" step="1" value="${r[name]}" style="width:90px"> <span style="color:var(--muted);font-size:12px">${help}</span></label>`;
     B.innerHTML = `<form id="arForm"><div class="split"><div class="panel"><h2 class="mono">What raises an alert</h2>
-        ${num("cover_critical_days", "Stock: critical below (days of cover)", "red alert when an item has less cover than this")}
-        ${num("cover_warning_days", "Stock: warning below (days of cover)", "amber alert below this")}
-        ${num("late_po_grace_days", "Delivery: days late before alerting", "0 = alert as soon as a promised date passes")}
-        <p class="mono" style="font-size:11px;margin:12px 0 4px">Supplier ratings that raise an alert</p>${["Critical", "High", "Moderate"].map(x => box("supplier_levels", x, r.supplier_levels.includes(x))).join("")}
+        <p style="color:var(--ink2);font-size:13px">Phase 1: data quality and AI safeguards. The bid rules (deadlines, late stages, quote validity, awaiting approval) come in Phase 4.</p>
         <p class="mono" style="font-size:11px;margin:12px 0 4px">Categories switched on</p>${R.categories.map(x => box("categories", x, r.categories[x])).join("<br>")}</div>
       <div class="panel"><h2 class="mono">Notifications</h2>
         <p style="margin-top:0">Teams or Slack webhook: ${ch.webhook ? '<span class="tag good">CONFIGURED</span>' : '<span class="tag">NOT SET</span>'}<br>Email: ${ch.email ? '<span class="tag good">CONFIGURED</span>' : '<span class="tag">NOT SET</span>'}</p>
-        <p style="color:var(--ink2);font-size:13px">Channels are set on the server, not here, because they hold secrets: <code>ALERT_WEBHOOK_URL</code> (a Teams or Slack incoming webhook), or <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>ALERT_EMAIL_FROM</code>, <code>ALERT_EMAIL_TO</code>. Optional: <code>MAESTRO_PUBLIC_URL</code> for the link in messages, <code>ALERT_CHECK_MINUTES</code> (default 15).</p>
+        <p style="color:var(--ink2);font-size:13px">Channels are set on the server, not here, because they hold secrets: <code>ALERT_WEBHOOK_URL</code> (a Teams or Slack incoming webhook), or <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, <code>ALERT_EMAIL_FROM</code>, <code>ALERT_EMAIL_TO</code>. Optional: <code>PIONEER_PUBLIC_URL</code> for the link in messages, <code>ALERT_CHECK_MINUTES</code> (default 15).</p>
         <p class="mono" style="font-size:11px;margin:12px 0 4px">Notify on new alerts at these levels</p>${["critical", "warning", "info"].map(x => box("notify_levels", x, r.notify_levels.includes(x))).join("")}
         <div class="row" style="margin-top:14px"><button type="button" class="plain" id="arTest" ${ch.webhook || ch.email ? "" : "disabled"}>Send a test message</button><button type="button" class="plain" id="arNow" ${ch.webhook || ch.email ? "" : "disabled"}>Send new alerts now</button></div></div></div>
       <button>Save alert rules</button></form>`;
     const f = $("#arForm"), checked = n => [...f.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
     f.onsubmit = async e => { e.preventDefault();
-      const body = {cover_critical_days: +f.cover_critical_days.value, cover_warning_days: +f.cover_warning_days.value, late_po_grace_days: +f.late_po_grace_days.value,
-                    supplier_levels: checked("supplier_levels"), notify_levels: checked("notify_levels"),
+      const body = {notify_levels: checked("notify_levels"),
                     categories: Object.fromEntries(R.categories.map(x => [x, checked("categories").includes(x)]))};
       try { await send("/api/admin/alert-rules", "PUT", body); msg("Alert rules saved"); loadAlerts && loadAlerts(); } catch (err) { msg(err.message, true); } };
     const fire = async test => { try { const j = await send("/api/admin/alerts/notify", "POST", {test});
@@ -160,6 +173,7 @@ async function viewAccount(v) {
       <label class="mono" for="c2" style="display:block;margin-top:8px">Confirm new passcode</label><input id="c2" type="password" autocomplete="new-password" style="width:100%">
       <p style="color:var(--muted);font-size:12px">At least 10 characters, with letters and digits.</p><button>Change passcode</button><div id="cpMsg"></div></form></div>
     <div class="panel"><h2 class="mono">Access</h2><p><b>Groups:</b> ${esc((ME.groups || []).join(", ") || "—")}</p>
+      <p><b>Clearances:</b> ${esc((ME.clearances || []).join(", ") || "—")}${ME.cui_trained ? " · CUI trained" : ""}${ME.us_person ? " · US person" : ""}${ME.org_wide ? " · organisation-wide" : ""}</p>
       <p><b>Modules:</b></p><ul>${(ME.modules || []).map(m => `<li>${esc((ME.module_labels || {})[m] || (m === "admin" ? "Admin console" : m))}</li>`).join("")}</ul></div></div>`;
   $("#cp").onsubmit = async e => { e.preventDefault();
     if ($("#c1").value !== $("#c2").value) { $("#cpMsg").innerHTML = '<p style="color:var(--critical)">Passcodes do not match</p>'; return; }

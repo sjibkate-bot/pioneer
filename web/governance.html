@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MAESTRO-SC · Data Governance</title>
+<title>PIONEER · Data Governance</title>
 <style>
 :root {
   --bg:#f3f5f5; --card:#ffffff; --ink:#14171c; --ink2:#4b5563; --muted:#8a9099; --line:#e3e7e8; --soft:#f6f8f8;
@@ -72,13 +72,13 @@ tr.click { cursor:pointer } tr.click:hover td { background:var(--soft) }
 </style>
 </head>
 <body>
-<header><b>MAESTRO-SC</b><span class="t">Data Governance</span>
-  <nav><a href="/maestro">Maestro modules</a><a href="/maestro#alerts" id="alertsTop">Alerts</a><a href="/supply">Supply</a><a href="/maestro#config">Configuration</a>
+<header><b>PIONEER</b><span class="t">Data Governance</span>
+  <nav><a href="/">Home</a><a href="/#alerts" id="alertsTop">Alerts</a><a href="/#config">Configuration</a>
     <span class="user"><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:180px"></span></nav></header>
 <section class="kpis" id="kpis"></section>
 <nav class="tabs" id="tabs">
-  <a href="/maestro#config">Load data ↗</a><a href="#overview">Overview</a><a href="#plan">01 Plan &amp; govern</a><a href="#filter">02 Filter &amp; dedup</a>
-  <a href="#clean">03 Clean &amp; transform</a><a href="#enrich">04 Enrich &amp; tag</a><a href="#audit">05 Audit &amp; balance</a><a href="#monitor">06 Monitor loop</a>
+  <a href="/#config">Load data ↗</a><a href="#overview">Overview</a><a href="#plan">01 Plan &amp; govern</a><a href="#filter">02 Filter &amp; dedup</a>
+  <a href="#clean">03 Clean &amp; transform</a><a href="#enrich">04 Enrich &amp; tag</a><a href="#audit">05 Audit &amp; balance</a><a href="#monitor">06 Monitor loop</a><a href="#chain">07 Audit chain</a><a href="#ai">08 AI calls</a>
 </nav>
 <main id="view"></main>
 <div class="tip" id="tip"></div>
@@ -119,7 +119,7 @@ function gauge(score, grade) {
 
 function decisionPanel(d) {
   const ask = `<form id="askf" style="display:flex;gap:8px;margin-top:14px"><input id="q" style="flex:1" placeholder="Ask about your data, e.g. Which items are at risk of running short, and why?"><button>Ask</button></form>`;
-  if (!d) return `<p class="empty">No open AI answer. Earlier answers are in <a href="#monitor">06 Monitor loop</a>.</p>${ask}`;
+  if (!d) return `<p class="empty">No open AI answer. Earlier answers are in <a href="#monitor">06 Monitor loop</a><a href="#chain">07 Audit chain</a><a href="#ai">08 AI calls</a>.</p>${ask}`;
   const g = d.gate || {}, a = d.answer || {}, tr = d.data_trust || {};
   const V = {RECOMMEND: "Recommend", RECOMMEND_WITH_CAVEAT: "Recommend with caveat", ADVISORY: "Advisory only", WITHHOLD: "Withheld"}[g.verdict] || g.verdict;
   const actions = (a.recommended_actions || []).map(x => `<li>${esc(x)}</li>`).join("");
@@ -151,7 +151,7 @@ function wireDecision(d, rerender) {
 const GATE_COLORS = {silver: "var(--silver)", quarantine: "var(--critical)", duplicate: "var(--muted)", history: "var(--muted)"};
 const layerPill = l => `<span class="pill ${l === "silver" ? "p-good" : l === "quarantine" ? "p-bad" : "p-muted"}">${esc(l)}</span>`;
 const FACET_NAMES = {record_type: "Entity", layer: "Layer", grade: "Grade", issue: "Issue", source: "Source"};
-const PARAM_NAMES = {product: "Product", record_type: "Entity", layer: "Layer", grade: "Grade", issue: "Issue", source: "Source", batch: "Batch", asset: "Asset", gold: "Gold only"};
+const PARAM_NAMES = {product: "Product", record_type: "Entity", layer: "Layer", grade: "Grade", issue: "Issue", source: "Source", batch: "Batch", gold: "Gold only"};
 const withParam = (params, k, v) => { const p = new URLSearchParams(params); if (v == null) p.delete(k); else p.set(k, v); p.delete("skip"); return "#drill?" + p.toString(); };
 
 function closeDrawer() { $("#drawer").classList.remove("open"); }
@@ -163,8 +163,8 @@ async function openRecord(id) {
   const fields = Object.entries(d.fields).map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? v.slice(0, 10) : v)}</td></tr>`).join("");
   const attrs = Object.entries(d.attributes || {}).filter(([k]) => !["sheet", "tab_color"].includes(k)).map(([k, v]) => `<tr><td class="muted">${esc(k)}</td><td>${esc(Array.isArray(v) ? v.join("; ") : typeof v === "object" ? JSON.stringify(v) : v)}</td></tr>`).join("");
   const src = L.source_row ? `<pre class="row">${esc(L.source_row.sheet_cells ? L.source_row.sheet_cells.map(r => r.map(c => c == null ? "" : c).join(" | ")).join("\n") : JSON.stringify(L.source_row, null, 1))}</pre>` : "";
-  $("#dbody").innerHTML = `<div class="lab">${esc(d.record_type)}</div><h2 style="margin:4px 0 8px">${esc(d.fields.asset_id || d.fields.sku || d.fields.order_id || d.fields.shipment_id || d.fields.gate || d.record_type)}</h2>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">${badge(t.grade, t.score)} ${layerPill(d.layer)} ${d.tags && d.tags.sensitivity === "CUI" ? '<span class="pill p-warn">CUI</span>' : ""}
+  $("#dbody").innerHTML = `<div class="lab">${esc(d.record_type)}</div><h2 style="margin:4px 0 8px">${esc(d.fields.opportunity_id || d.fields.sourcing_event_id || d.fields.supplier_bid_id || d.fields.rfq_number || d.fields.organisation_id || d.fields.part_number || d.fields.name || d.record_type)}</h2>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px">${badge(t.grade, t.score)} ${layerPill(d.layer)} <span class="pill ${d.classification === "CUI" || d.classification === "ITAR" ? "p-warn" : "p-muted"}">${esc(d.classification)}</span>${d.redacted ? `<span class="pill p-bad" title="${esc(d.redacted.reason)}">sealed: ${d.redacted.fields.length} fields hidden</span>` : ""}
       <span class="muted" style="font-size:12px">${L.gold.included ? "✓ In Gold: " + esc(L.gold.products.join(", ")) : "Not in Gold: " + esc(L.gold.why_not)}</span></div>
     <div class="card"><div class="lab"><b>Data Trust Score</b> · ${num(t.score, 1)} = weighted sum of six dimensions</div>${dims}
       ${issues ? `<table style="margin-top:10px"><tr><th>Effect</th><th>Dimension</th><th>Code</th><th>Detail</th></tr>${issues}</table>` : '<p class="muted">No issues found.</p>'}</div>
@@ -219,7 +219,7 @@ const VIEWS = {
       <div class="fact"><div class="lab">Payload SHA-256</div><div class="mono">${esc((b.payload_sha256 || "").slice(0, 24))}…</div></div></div>
       ${m.mapping ? `<details style="margin-top:10px"><summary class="muted">Column mapping</summary><table>${Object.entries(m.mapping).map(([c, f]) => `<tr><td>${esc(c)}</td><td>→ ${esc(f || "kept as attribute")}</td></tr>`).join("")}</table></details>` : ""}
       ${b.records_stored ? `<p><a class="dl" href="#drill?batch=${b.batch_id}">Open the ${num(b.records_stored)} records from this batch</a></p>` : ""}
-      <p class="muted" style="font-size:12px">To remove this source, use <a class="dl" href="/maestro#config">Configuration → Loaded data</a>.</p></div>
+      <p class="muted" style="font-size:12px">To remove this source, use <a class="dl" href="/#config">Configuration → Loaded data</a>.</p></div>
       <div class="card" style="overflow:auto"><div class="lab"><b>Content</b>${b.truncated ? " · first 200 rows" : ""}</div>${rows}</div>`;
   },
   async overview(v, o) {
@@ -230,12 +230,12 @@ const VIEWS = {
     const waiting = W.objects ? `<div class="card" style="border-left:3px solid var(--warning);margin-bottom:14px"><div class="lab"><b>Loaded, not yet published</b></div>
       <p style="margin:6px 0">${W.objects} source table(s) with ${num(W.rows)} rows are waiting in Mapping Studio: ${W.ready} ready to publish${W.needs_mapping ? `, ${W.needs_mapping} need a mapping decision` : ""}.
       They are kept in Bronze and appear in Silver and Gold only after <b>Validate, govern and publish</b>.</p>
-      <ul style="margin:4px 0 0;padding-left:18px">${W.batches.map(b => `<li><a class="dl" href="/maestro#batch/${b.batch_id}">${esc(b.name || b.batch_id)}</a>: ${b.objects} table(s), ${num(b.rows)} rows · ${Object.entries(b.status).map(([k, n]) => `${n} ${k.replace("_", " ").toLowerCase()}`).join(", ")}</li>`).join("")}</ul></div>` : "";
+      <ul style="margin:4px 0 0;padding-left:18px">${W.batches.map(b => `<li><a class="dl" href="/#batch/${b.batch_id}">${esc(b.name || b.batch_id)}</a>: ${b.objects} table(s), ${num(b.rows)} rows · ${Object.entries(b.status).map(([k, n]) => `${n} ${k.replace("_", " ").toLowerCase()}`).join(", ")}</li>`).join("")}</ul></div>` : "";
     v.innerHTML = waiting + `<div class="layers">
       ${layer("var(--bronze)", "Bronze", "SOURCE DATA", "Raw as received from files, ERP, APIs and IoT. Original evidence and full lineage.", [[L.bronze.datasets, "batches"], [num(L.bronze.records), L.bronze.awaiting_rows ? `records (${num(L.bronze.awaiting_rows)} awaiting publish)` : "records"], [L.bronze.files, "files kept"]], "#batches")}<div class="arrow">→</div>
       ${layer("var(--silver)", "Silver", "CURATED DATA", "Filtered, de-duplicated, cleaned, matched to master data and scored A–D.", [[L.silver.datasets, "entities"], [num(L.silver.records), "records"], [num(L.silver.avg_trust, 2), "avg trust"]], "#drill?layer=silver")}<div class="arrow">→</div>
       ${layer("var(--gold)", "Gold", "DERIVED DATA", "Certified products built only from grade A/B Silver records.", [[L.gold.datasets, "products"], [num(L.gold.records), "records"], [num(L.gold.avg_trust, 2), "avg trust"]], "#drill?gold=1")}<div class="arrow">→</div>
-      ${layer("var(--accent)", "Decisions", "MAESTRO MODULES", "The modules and the AI read Gold products only.", [[L.decisions.total, "AI decisions"], [L.decisions.pending, "pending"], [L.gold.certified, "certified"]], "#monitor")}</div>
+      ${layer("var(--accent)", "Decisions", "PIONEER MODULES", "The modules and the AI read Gold products only.", [[L.decisions.total, "AI decisions"], [L.decisions.pending, "pending"], [L.gold.certified, "certified"]], "#monitor")}</div>
       ${idle.length ? `<p class="muted" style="font-size:12px;margin:0 0 8px">${showIdle ? `Showing every product, including ${idle.length} with no data loaded.` : `${idle.length} product(s) have no data loaded and are hidden: ${idle.map(p => esc(p.name)).join(", ")}.`}
         <a class="dl" href="#" id="toggleIdle">${showIdle ? "Hide them" : "Show them"}</a></p>` : ""}
       <div class="grid3">${ps.map(p => `<div class="card prod"><div class="top"><div><div class="lab">Gold data product</div><h3><a class="dl" style="border:0" href="#drill?product=${p.id}">${esc(p.name)}</a></h3></div>${badge(p.grade, p.score)}</div>
@@ -244,7 +244,7 @@ const VIEWS = {
         <div class="fact"><div class="lab">Freshness</div><div>${p.freshness === "CURRENT" ? '<span class="pill p-good">✓ Current</span>' : p.freshness === "STALE" ? '<span class="pill p-bad">▲ Stale</span>' : '<span class="pill p-muted">No data</span>'}</div></div>
         <div class="fact"><div class="lab">Records</div><div><a class="dl" href="#drill?product=${p.id}&gold=1">${num(p.records)}</a></div></div>
         <div class="fact"><div class="lab">Quarantine</div><div><a class="dl" href="#drill?product=${p.id}&layer=quarantine">${num(p.quarantined)}</a>${p.excluded_c ? ` · <a class="dl" href="#drill?product=${p.id}&grade=C">${p.excluded_c} grade C excluded</a>` : ""}</div></div></div>
-        ${p.records ? "" : p.awaiting_rows ? `<p style="font-size:12px;margin:8px 0 0">No Gold records yet: <b>${num(p.awaiting_rows)} rows are loaded and waiting to be published</b>. <a class="dl" href="${W.batches.length ? "/maestro#batch/" + W.batches[0].batch_id : "/maestro#config"}">Open the batch</a></p>` : `<p class="muted" style="font-size:12px;margin:8px 0 0">No Gold records. <a class="dl" href="#drill?product=${p.id}">See why</a></p>`}
+        ${p.records ? "" : p.awaiting_rows ? `<p style="font-size:12px;margin:8px 0 0">No Gold records yet: <b>${num(p.awaiting_rows)} rows are loaded and waiting to be published</b>. <a class="dl" href="${W.batches.length ? "/#batch/" + W.batches[0].batch_id : "/#config"}">Open the batch</a></p>` : `<p class="muted" style="font-size:12px;margin:8px 0 0">No Gold records. <a class="dl" href="#drill?product=${p.id}">See why</a></p>`}
         <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="muted" style="font-size:12px">Owner: ${esc(p.owner)}${p.certified_by ? ` · certified by ${esc(p.certified_by)}` : ""}</span>
         <button class="ghost" data-cert="${p.id}" ${["CERTIFIED", "BLOCKED", "NO DATA"].includes(p.certification) ? "disabled" : ""}>Certify</button></div></div>`).join("") || '<p class="empty">No data yet: load files in Configuration.</p>'}</div>
       <div class="split"><div class="card"><div class="panel-h lab"><b>Data trust</b></div>${gauge(o.trust.score, o.trust.grade)}
@@ -272,7 +272,7 @@ const VIEWS = {
       ${Object.entries(c.domains).map(([n, d]) => `<tr><td>${esc(n)}</td><td>${esc(d.entities.join(", "))}</td><td>${esc(d.owner)}</td><td>${esc(d.steward)}</td><td>${esc(d.sensitivity)}</td></tr>`).join("")}</table></div>
       <div class="card"><div class="lab"><b>Rules per entity</b></div><table><tr><th>Entity</th><th>Required fields (completeness)</th><th>Freshness limit</th></tr>
       ${Object.entries(c.required).map(([e, f]) => `<tr><td>${esc(e)}</td><td>${esc(f.map(x => Array.isArray(x) ? x.join(" or ") : x).join(", "))}</td><td>${c.freshness[e] ? esc(c.freshness[e][0] + " ≤ " + c.freshness[e][1] + " days") : "—"}</td></tr>`).join("")}</table>
-      <p class="muted" style="font-size:12px">Hard rules (grade D, quarantine): missing identity key, code not in the approved list (${esc(Object.keys(c.enums).join(", "))}), tail number not matching <span class="mono">${esc(c.asset_id_pattern)}</span>, negative quantity, health or MC rate outside 0–100.</p></div>`;
+      <p class="muted" style="font-size:12px">Hard rules (grade D, quarantine): missing identity key, a value outside the allowed list of its field, a negative quantity, price or amount. Each pack sets the allowed values and ranges of its entities.</p></div>`;
     $("#wf").onsubmit = async e => { e.preventDefault(); const u = who(); if (!u) return; const f = new FormData(e.target);
       const weights = Object.fromEntries(Object.keys(c.weights).map(d => [d, Number(f.get(d))]));
       try { await api(`/api/governance/config?user=${encodeURIComponent(u)}`, {method: "PUT", headers: {"Content-Type": "application/json"},
@@ -287,9 +287,9 @@ const VIEWS = {
       <div class="card"><div class="lab"><b>Batches through Gate 1</b></div><table><tr><th>Source</th><th>Sheet</th><th>Entity</th><th class="n">Rows</th><th class="n">To Silver</th><th>Gate 1</th><th>Payload hash</th></tr>
       ${s.batches.map(b => `<tr class="click" onclick="location.hash='#batch?id=${b.batch_id}'"><td>${esc(b.source)}</td><td>${esc(b.sheet)}</td><td>${esc(b.record_type)}</td><td class="n">${num(b.rows)}</td><td class="n">${num(b.stored)}</td>
         <td>${b.gate1 && b.gate1.status === "blocked" ? `<span class="pill p-bad">▲ blocked</span> ${esc(b.gate1.reason)}` : '<span class="pill p-good">✓ pass</span>'}</td><td class="mono">${esc(b.sha256)}</td></tr>`).join("")}</table></div>
-      <div class="split"><div class="card"><div class="lab"><b>Duplicates removed</b> · same record sent twice</div><table><tr><th>Entity</th><th>Key</th><th>Source</th></tr>
-      ${s.duplicates.map(d => `<tr><td>${esc(d.record_type)}</td><td>${esc(d.order_id || d.asset_id || d.sku)}</td><td>${esc(d.source_id)}</td></tr>`).join("") || '<tr><td colspan=3 class="empty">None found</td></tr>'}</table></div>
-      <div class="card"><div class="lab"><b>Superseded snapshots</b> · one current version per asset</div><table><tr><th>Entity</th><th class="n">Older versions kept in history</th></tr>
+      <div class="split"><div class="card"><div class="lab"><b>Duplicates removed</b> · same record sent twice</div><table><tr><th>Entity</th><th>Batch</th><th>Source</th></tr>
+      ${s.duplicates.map(d => `<tr><td>${esc(d.record_type)}</td><td>${esc(d.batch_id)}</td><td>${esc(d.source_id)}</td></tr>`).join("") || '<tr><td colspan=3 class="empty">None found</td></tr>'}</table></div>
+      <div class="card"><div class="lab"><b>Superseded snapshots</b> · one current version per key</div><table><tr><th>Entity</th><th class="n">Older versions kept in history</th></tr>
       ${Object.entries(s.superseded).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="n">${num(n)}</td></tr>`).join("") || '<tr><td colspan=2 class="empty">None</td></tr>'}</table></div></div>`;
   },
   async clean(v) {
@@ -301,18 +301,18 @@ const VIEWS = {
   },
   async enrich(v) {
     const s = await api("/api/governance/stage/enrich");
-    v.innerHTML = `<div class="card"><div class="lab"><b>Master data match &amp; tags</b> · fleet master: ${num(s.master_assets)} tail numbers</div>
-      <table><tr><th>Entity</th><th>Domain</th><th>Sensitivity tag</th><th>Data owner</th><th class="n">Records</th><th class="n">Matched to master</th></tr>
-      ${s.entities.map(e => `<tr><td>${esc(e.record_type)}</td><td>${esc(e.domain)}</td><td>${e.sensitivity === "CUI" ? '<span class="pill p-warn">CUI</span>' : esc(e.sensitivity)}</td><td>${esc(e.owner)}</td><td class="n">${num(e.records)}</td><td class="n">${e.master_match_pct == null ? "n/a" : num(e.master_match_pct, 1) + "%"}</td></tr>`).join("")}</table></div>`;
+    v.innerHTML = `<div class="card"><div class="lab"><b>Domains, owners &amp; classification</b> · every record carries its classification (Public, Internal, Commercially confidential, CUI, ITAR)</div>
+      <table><tr><th>Entity</th><th>Domain</th><th>Domain sensitivity</th><th>Data owner</th><th class="n">Records you may see</th><th>Record classifications</th></tr>
+      ${s.entities.map(e => `<tr><td>${esc(e.record_type)}</td><td>${esc(e.domain)}</td><td>${esc(e.sensitivity)}</td><td>${esc(e.owner)}</td><td class="n">${num(e.records)}</td><td>${Object.entries(e.classification || {}).map(([c, n]) => `<span class="pill ${c === "CUI" || c === "ITAR" ? "p-warn" : "p-muted"}">${esc(c)} ${num(n)}</span>`).join(" ")}</td></tr>`).join("")}</table></div>`;
   },
   async audit(v) {
     const s = await api("/api/governance/stage/audit");
     v.innerHTML = `<div class="card"><div class="lab"><b>Control totals</b> · every row received is accounted for</div><table><tr><th>Batch</th><th>Source</th><th>Sheet</th><th class="n">Received</th><th class="n">Blocked</th><th class="n">Silver</th><th class="n">Quarantine</th><th class="n">Duplicate</th><th class="n">History</th><th class="n">Replaced</th><th>Balanced</th></tr>
       ${s.balance.map(b => `<tr class="click" onclick="location.hash='#batch?id=${b.batch_full}'"><td class="mono">${esc(b.batch_id)}</td><td>${esc(b.source)}</td><td>${esc(b.sheet)}</td><td class="n">${num(b.received)}</td><td class="n">${num(b.blocked)}</td><td class="n">${num(b.silver)}</td><td class="n">${num(b.quarantine)}</td><td class="n">${num(b.duplicate)}</td><td class="n">${num(b.history)}</td><td class="n">${num(b.replaced)}</td>
         <td>${b.balanced ? '<span class="pill p-good">✓ yes</span>' : '<span class="pill p-bad">▲ no</span>'}</td></tr>`).join("")}</table>
-      <p class="muted" style="font-size:12px">Replaced = rows superseded when a newer upload of the same tail sheet arrived; the earlier file stays in Bronze.</p></div>
-      <div class="card"><div class="lab"><b>Audit log</b></div><table><tr><th>When</th><th>Action</th><th>By</th><th>Detail</th></tr>
-      ${s.audit_log.map(a => `<tr><td>${dt(a.at)}</td><td>${esc(a.action)}</td><td>${esc(a.user)}</td><td class="mono" style="font-size:11px">${esc(JSON.stringify(a.detail))}</td></tr>`).join("")}</table></div>`;
+      <p class="muted" style="font-size:12px">Replaced = rows superseded when a newer load replaced them; the earlier file stays in Bronze.</p></div>
+      <div class="card"><div class="lab"><b>Audit log</b> · hash-chained (<a class="dl" href="#chain">verify the chain</a>)</div><table><tr><th class="n">#</th><th>When</th><th>Action</th><th>By</th><th>Account</th><th>Detail</th></tr>
+      ${s.audit_log.map(a => `<tr><td class="n mono">${a.seq}</td><td>${dt(a.at)}</td><td>${esc(a.action)}</td><td>${esc(a.user)}</td><td>${esc(a.account)}</td><td class="mono" style="font-size:11px">${esc(JSON.stringify(a.detail))}</td></tr>`).join("")}</table></div>`;
   },
   async monitor(v, o) {
     const s = await api("/api/governance/stage/monitor"), m = s.monitor, mix = o.layers.silver.grade_mix || {}, total = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
@@ -337,6 +337,22 @@ const VIEWS = {
       const r = prompt("Resolution (e.g. 'corrected in source system, re-ingest scheduled'):"); if (!r) return;
       try { await post(`/api/governance/quarantine/${b.dataset.close}/close`, {user: u, resolution: r}); route(); } catch (e) { alert(e.message); } });
   },
+  async chain(v) {
+    const c = await api("/api/audit/verify");
+    v.innerHTML = `<div class="card"><div class="lab"><b>Audit chain</b> · every entry holds the hash of the one before it</div>
+      <p style="font-size:16px">${c.ok ? '<span class="pill p-good">✓ intact</span>' : '<span class="pill p-bad">▲ broken</span>'} ${num(c.entries)} entries checked${c.head ? ` · head #${c.head.seq} <span class="mono">${esc(c.head.hash.slice(0, 16))}…</span>` : ""}</p>
+      ${c.first_break ? `<p><b>First break at entry #${esc(c.first_break.seq)}</b>: ${esc(c.first_break.problem)}${c.first_break.action ? ` (${esc(c.first_break.action)}, ${dt(c.first_break.at)})` : ""}</p>` : ""}
+      <div class="lab" style="margin-top:12px"><b>Daily anchors</b> · the head hash written to retention-locked storage, so a rewritten chain is caught too</div>
+      <table><tr><th>Anchor</th><th class="n">Entry</th><th>Result</th></tr>${(c.anchors || []).map(a => `<tr><td class="mono">${esc(a.name)}</td><td class="n">${esc(a.seq)}</td><td>${a.ok ? '<span class="pill p-good">✓ matches</span>' : `<span class="pill p-bad">▲ ${esc(a.problem)}</span>`}</td></tr>`).join("") || '<tr><td colspan=3 class="empty">No anchor written yet (one is written every day)</td></tr>'}</table></div>`;
+  },
+  async ai(v) {
+    const calls = await api("/api/ai/calls?limit=200");
+    v.innerHTML = `<div class="card"><div class="lab"><b>AI call log</b> · every call to an external model, sent or refused by the classification gate. CUI and ITAR never go out.</div>
+      <table><tr><th>When</th><th>Who</th><th>Purpose</th><th>Model</th><th>Classification</th><th>Result</th><th>Reason / payload</th></tr>
+      ${calls.map(x => `<tr><td>${dt(x.at)}</td><td>${esc(x.user)}</td><td>${esc(x.purpose)}</td><td>${esc(x.model)}</td><td>${esc(x.classification)}</td>
+        <td>${x.status === "SENT" ? '<span class="pill p-good">sent</span>' : x.status === "REFUSED" ? '<span class="pill p-bad">refused</span>' : `<span class="pill p-warn">${esc(x.status)}</span>`}</td>
+        <td style="font-size:12px">${x.status === "REFUSED" ? esc(x.reason) : x.withheld ? `<span class="muted">${esc(x.withheld)}</span>` : `<details><summary>${num(x.payload_chars)} characters sent</summary><pre class="mono" style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify(x.payload, null, 1).slice(0, 4000))}</pre></details>`}</td></tr>`).join("") || '<tr><td colspan=7 class="empty">No AI calls yet</td></tr>'}</table></div>`;
+  },
 };
 
 async function route() {
@@ -353,16 +369,16 @@ addEventListener("hashchange", route); route();
 // Signed-in operator: name, sign out, and links to modules this account can't open are removed.
 (async () => {
   const r = await fetch("/api/auth/me"); if (!r.ok) return; const me = await r.json();
-  const mod = {"/supply": "supply", "/governance": "governance", "/maestro#config": "configuration", "#": "ai"};
+  const mod = {"/governance": "governance", "/#config": "configuration", "#": "ai"};
   document.querySelectorAll("nav a").forEach(a => { const m = mod[a.getAttribute("href")]; if (m && !(me.modules || []).includes(m)) a.remove(); });
   if (!me.username) return;
   const nav = document.querySelector("nav");
-  nav.insertAdjacentHTML("beforeend", `<a href="/maestro#account" title="Your account">${me.display_name || me.username}</a><a href="#" id="signout">Sign out</a>`);
+  nav.insertAdjacentHTML("beforeend", `<a href="/#account" title="Your account">${me.display_name || me.username}</a><a href="#" id="signout">Sign out</a>`);
   document.getElementById("signout").onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
 })();
 </script>
 <script>
-// alert count beside the Alerts link (Alert Center lives in /maestro#alerts)
+// alert count beside the Alerts link (Alert Center lives in /#alerts)
 fetch("/api/alerts?status=open&level=none").then(r => r.ok && r.json()).then(j => { const a = document.getElementById("alertsTop");
   if (j && a) { a.textContent = `Alerts · ${j.counts.open}`; if (j.counts.critical) { a.style.color = "var(--critical, #d03b3b)"; a.title = `${j.counts.critical} critical`; } } }).catch(() => {});
 </script>

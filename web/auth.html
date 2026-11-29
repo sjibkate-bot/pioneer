@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sign In - Maestro-SC</title>
+<title>Sign In - Pioneer</title>
 <style>
 :root { --paper:#edebe7; --panel:#f6f5f2; --ink:#14171c; --ink2:#4b4f57; --muted:#80838a; --line:#c9c5bd; --accent:#1d6b78;
   --good:#0ca30c; --critical:#d03b3b; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -32,7 +32,7 @@ a { color:var(--accent) } .msg { margin-top:14px; font-size:13px } .bad { color:
 </head>
 <body>
 <main class="card">
-  <div class="top"><a class="logo" href="/login"><i>M</i>MAESTRO-SC</a><span class="mono online" id="mode">Secure access</span></div>
+  <div class="top"><a class="logo" href="/login"><i>P</i>PIONEER</a><span class="mono online" id="mode">Secure access</span></div>
 
   <!-- sign in -->
   <form id="signin" class="hidden" autocomplete="on">
@@ -73,7 +73,7 @@ a { color:var(--accent) } .msg { margin-top:14px; font-size:13px } .bad { color:
     <p class="alt mono"><a href="/login">Back to sign-in</a></p>
   </div>
 
-  <div class="foot mono"><span>Maestro-SC</span><span id="clock"></span></div>
+  <div class="foot mono"><span>Pioneer</span><span id="clock"></span></div>
 </main>
 <script>
 const $ = s => document.querySelector(s);
@@ -82,14 +82,14 @@ const post = (url, body) => fetch(url, {method: "POST", headers: {"Content-Type"
 const say = (el, text, ok) => { el.textContent = text; el.className = "msg " + (ok ? "ok" : "bad"); };
 const tick = () => $("#clock").textContent = new Date().toISOString().slice(11, 19) + " UTC"; tick(); setInterval(tick, 1000);
 const page = location.pathname.replace("/", "") || "login";
-const next = new URLSearchParams(location.search).get("next") || "/maestro";
-const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/maestro";
+const next = new URLSearchParams(location.search).get("next") || "/";
+const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
-if (page === "request-access") { $("#request").classList.remove("hidden"); $("#mode").textContent = "Access request"; document.title = "Request Access - Maestro-SC"; }
-else if (page === "reset-passcode") { $("#reset").classList.remove("hidden"); $("#mode").textContent = "Recovery"; document.title = "Reset Passcode - Maestro-SC"; }
+if (page === "request-access") { $("#request").classList.remove("hidden"); $("#mode").textContent = "Access request"; document.title = "Request Access - Pioneer"; }
+else if (page === "reset-passcode") { $("#reset").classList.remove("hidden"); $("#mode").textContent = "Recovery"; document.title = "Reset Passcode - Pioneer"; }
 else {
   $("#signin").classList.remove("hidden");
-  const saved = localStorage.maestroOperator; if (saved) { $("#u").value = saved; $("#remember").checked = true; $("#p").focus(); } else $("#u").focus();
+  const saved = localStorage.pioneerOperator; if (saved) { $("#u").value = saved; $("#remember").checked = true; $("#p").focus(); } else $("#u").focus();
   fetch("/api/auth/me").then(r => r.ok && r.json()).then(j => { if (j && (j.username || j.auth_enabled === false)) location.href = safeNext; }).catch(() => {});
 }
 
@@ -97,10 +97,10 @@ $("#signin").onsubmit = async e => {
   e.preventDefault(); $("#go").disabled = true;
   try {
     const u = await post("/api/auth/login", {username: $("#u").value.trim(), passcode: $("#p").value});
-    if ($("#remember").checked) localStorage.maestroOperator = u.username; else localStorage.removeItem("maestroOperator");
+    if ($("#remember").checked) localStorage.pioneerOperator = u.username; else localStorage.removeItem("pioneerOperator");
     // name fields elsewhere in the app default to the signed-in operator
     localStorage.amxUser = u.username; localStorage.govUser = u.username;
-    location.href = u.must_change ? "/maestro#account" : safeNext + (safeNext.includes("#") ? "" : location.hash);
+    location.href = u.must_change ? "/#account" : safeNext + (safeNext.includes("#") ? "" : location.hash);
   } catch (err) { say($("#msg1"), err.message); $("#go").disabled = false; $("#p").value = ""; $("#p").focus(); }
 };
 $("#request").onsubmit = async e => {

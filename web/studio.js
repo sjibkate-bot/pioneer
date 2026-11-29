@@ -1,5 +1,5 @@
-// Ingestion batches and Mapping Studio. Loaded before the main Maestro script; uses its
-// helpers ($, esc, num, dt, api, loadAlerts, route) at call time.
+// Ingestion batches and Mapping Studio (copied from Maestro-SC). Loaded before the main Pioneer
+// script (web/pioneer.html); uses its helpers ($, esc, num, dt, api, loadAlerts, route) at call time.
 (() => {
 const ST = {
   AUTO: ["Matched", "var(--s1)"], SUGGESTED: ["Suggested", "#b07a00"], REVIEW: ["Review", "#b07a00"], UNMAPPED: ["No match", "var(--muted)"],
@@ -10,10 +10,10 @@ const RUN = {PASSED: "good", CERTIFIED: "good", COMPLETED: "good", PARTIAL: "war
 const chip = (s, map) => { const [l, c] = map[s] || [s, ""]; return `<span class="tag ${c}" style="${c && c.startsWith("var") || c.startsWith("#") ? `color:${c}` : ""}">${esc(l)}</span>`; };
 const send = (url, method, body) => fetch(url, {method, headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})})
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
-const who = () => localStorage.amxUser || "";
+const who = () => localStorage.pioneerUser || "";
 function needWho() {
   let u = who();
-  if (!u) { u = (prompt("Your name or role (recorded with each decision)") || "").trim(); if (u) localStorage.amxUser = u; }
+  if (!u) { u = (prompt("Your name or role (recorded with each decision)") || "").trim(); if (u) localStorage.pioneerUser = u; }
   return u;
 }
 function flash(msg, bad) {
@@ -41,7 +41,7 @@ async function confirmLoadedDelete(kind, id, onDone) {
   $("#delGo").onclick = async () => {
     $("#delGo").disabled = true; $("#delGo").textContent = "Deleting…";
     try { await send(base + "/delete", "POST", {confirm: $("#delConfirm").value.trim(), user: $("#delUser").value.trim(), reason: $("#delReason").value});
-      localStorage.amxUser = $("#delUser").value.trim(); dlg.close(); loadAlerts(); onDone && onDone(); }
+      localStorage.pioneerUser = $("#delUser").value.trim(); dlg.close(); loadAlerts(); onDone && onDone(); }
     catch (e) { $("#delErr").textContent = e.message; check(); }
     finally { $("#delGo").textContent = "Delete permanently"; }
   };
@@ -78,7 +78,7 @@ async function viewBatch(v) {
   $("#runs").innerHTML = runs.map((r, i) => `<details ${i === 0 ? "open" : ""} style="margin-top:10px"><summary><b>${r.status === "COMPLETED" ? "✓" : r.status === "FAILED" ? "✗" : "●"} Run ${dt(r.started_at)} ${new Date(r.started_at).toLocaleTimeString()}</b> by ${esc(r.requested_by)} · <span class="tag ${RUN[r.status] || ""}">${esc(r.status)}</span> · ${num(r.records || 0, 0)} records</summary>
     <table><tr><th>Stage</th><th>Result</th><th>What happened</th></tr>${(r.stages || []).map(s => `<tr><td class="mono">${esc(s.stage)}</td><td><span class="tag ${RUN[s.status] || ""}">${esc(s.status.replace("_", " "))}</span></td><td>${esc(s.detail)}
       ${(s.held || []).length ? `<ul style="margin:4px 0;color:var(--ink2)">${s.held.map(h => `<li>${esc(h.object)}: ${esc(h.reasons.join("; "))}</li>`).join("")}</ul>` : ""}</td></tr>`).join("")}</table>
-    ${r.status !== "FAILED" ? `<p class="row" style="margin:8px 0 0"><a class="tag" style="color:var(--accent)" href="/governance#overview">Open data governance</a><a class="tag" style="color:var(--accent)" href="/supply">Open supply risk</a></p>` : ""}</details>`).join("");
+    ${r.status !== "FAILED" ? `<p class="row" style="margin:8px 0 0"><a class="tag" style="color:var(--accent)" href="/governance#overview">Open data governance</a><a class="tag" style="color:var(--accent)" href="#data">Browse the data</a></p>` : ""}</details>`).join("");
   $("#delBatch").onclick = () => confirmLoadedDelete("batch", id, () => { location.hash = "#config"; });
   v.querySelectorAll("[data-delobj]").forEach(x => x.onclick = () => confirmLoadedDelete("object", x.dataset.delobj, () => viewBatch(v)));
   v.querySelectorAll("[data-pub]").forEach(x => x.onclick = async () => {
@@ -114,14 +114,14 @@ async function viewStudio(v) {
       <div style="margin-top:12px">${o.gate.length ? `<b>Before publishing:</b><ul style="margin:4px 0">${o.gate.map(g => `<li>${esc(g)}</li>`).join("")}</ul>` : locked ? `<b style="color:var(--good)">✓ Published ${dt(o.published.at)} by ${esc(o.published.by)}: ${num(o.published.records, 0)} records.</b>` : `<b style="color:var(--good)">✓ Ready to publish.</b> Save the profile so the next file with these columns maps automatically.`}</div>
       <div id="stMsg"></div></div>
       <div class="panel"><h2 class="mono">Decisions</h2>${Object.entries(counts).map(([k, n]) => `<div class="row" style="justify-content:space-between"><span>${chip(k, ST)}</span><b>${n}</b></div>`).join("")}
-        <p style="color:var(--muted);font-size:12px">Accept puts the value in a Maestro field of this entity. Ignore keeps it only in the original file (Bronze). Extension keeps it on the record under a key you name. Columns with no match and no decision are kept as attributes.</p>
+        <p style="color:var(--muted);font-size:12px">Accept puts the value in a Pioneer field of this entity. Ignore keeps it only in the original file (Bronze). Extension keeps it on the record under a key you name. Columns with no match and no decision are kept as attributes.</p>
         ${locked ? "" : `<div class="row"><button class="plain" id="hi">Accept all ≥ 90%</button><button id="prof">Save &amp; activate profile</button></div>`}
         ${o.profile ? `<p style="font-size:12px;color:var(--ink2)">Profile v${o.profile.version} ${esc(o.profile.status)} · ${esc(o.profile.activated_by || "")} ${dt(o.profile.activated_at)}</p>` : ""}</div></div>
-    <div class="panel" style="padding:0;overflow:auto"><table id="ftab"><tr><th>Source column</th><th>Profile</th><th>Maestro field <span style="font-weight:400">(* required)</span></th><th class="n">Confidence</th><th>Status</th><th>Decision</th></tr>
+    <div class="panel" style="padding:0;overflow:auto"><table id="ftab"><tr><th>Source column</th><th>Profile</th><th>Pioneer field <span style="font-weight:400">(* required)</span></th><th class="n">Confidence</th><th>Status</th><th>Decision</th></tr>
     ${o.fields.map(f => `<tr data-col="${esc(f.name)}" style="${f.status === "IGNORED" ? "opacity:.55" : ""}">
       <td><b>${esc(f.name)}</b><div style="color:var(--muted);font-size:11px">${esc((f.samples || []).join(" • "))}</div></td>
       <td style="font-size:12px;white-space:nowrap">${esc(f.type)}<div style="color:var(--muted)">${num(f.null_pct, 0)}% empty · ${num(f.unique_pct, 0)}% distinct</div></td>
-      <td>${f.status === "EXTENSION" ? `<span style="color:#6250d6">ext: ${esc(f.extension_key)}</span>` : `<select class="cf" ${locked ? "disabled" : ""} aria-label="Maestro field for ${esc(f.name)}">${opt(f.canonical_field)}</select>`}
+      <td>${f.status === "EXTENSION" ? `<span style="color:#6250d6">ext: ${esc(f.extension_key)}</span>` : `<select class="cf" ${locked ? "disabled" : ""} aria-label="Pioneer field for ${esc(f.name)}">${opt(f.canonical_field)}</select>`}
         <div style="color:var(--muted);font-size:11px">${esc(f.why || "")}${(f.candidates || []).length > 1 ? " · also: " + f.candidates.slice(1, 3).map(c => `${c.field} ${c.score}%`).join(", ") : ""}</div></td>
       <td class="n">${num(f.confidence, 0)}%</td><td>${chip(f.status, ST)}${f.decided_by ? `<div style="color:var(--muted);font-size:11px">${esc(f.decided_by)}</div>` : ""}</td>
       <td style="white-space:nowrap">${locked ? "" : `<button class="plain" data-a="ACCEPTED">Accept</button> <button class="plain" data-a="IGNORED">Ignore</button> <button class="plain" data-a="EXTENSION">Extension</button>${["ACCEPTED", "IGNORED", "EXTENSION"].includes(f.status) ? ` <button class="plain" data-a="RESET" title="Back to the suggestion">↺</button>` : ""}`}</td></tr>`).join("")}</table></div>

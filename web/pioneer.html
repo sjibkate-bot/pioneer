@@ -1,2 +1,214 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Pioneer</title></head>
-<body><h1>Pioneer</h1><p><a href="/governance">Data governance</a> · <a href="/docs">API</a></p></body></html>
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIONEER</title>
+<style>
+/* Demo screens only (DESIGN.md section 8): the final UI is built against docs/FRONTEND_API.md. Styles from Maestro-SC. */
+:root {
+  --paper:#edebe7; --panel:#e2dfda; --card:#f6f5f2; --ink:#14171c; --ink2:#4b4f57; --muted:#80838a;
+  --line:#c9c5bd; --accent:#1d6b78; --accent-ink:#ffffff; --hover:#d8d4cd;
+  --surface:#fcfcfb; --s1:#2a78d6; --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+* { box-sizing:border-box }
+body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 var(--sans) }
+a { color:inherit }
+.mono { font-family:var(--mono); letter-spacing:.12em; text-transform:uppercase; font-size:11px }
+header { display:flex; align-items:center; gap:20px; padding:12px 24px; border-bottom:1px solid var(--line) }
+.logo { display:flex; align-items:center; gap:10px; font-family:var(--mono); font-weight:700; font-size:17px; letter-spacing:.02em; text-decoration:none }
+.logo i { width:22px; height:22px; background:var(--accent); display:grid; place-items:center; color:var(--accent-ink); font-style:normal; font-size:11px }
+nav { margin-left:auto; display:flex; gap:4px; flex-wrap:wrap }
+nav a { text-decoration:none; padding:6px 10px; border:1px solid transparent }
+nav a.on { border-color:var(--accent); color:var(--accent) }
+.alertbar { padding:8px 24px; border-bottom:1px solid var(--critical); color:var(--critical); display:flex; gap:10px; align-items:center }
+.alertbar .dot { width:7px; height:7px; border-radius:50%; background:var(--critical) }
+.alertbar.calm { color:var(--ink2); border-bottom-color:var(--line) } .alertbar.calm .dot { background:var(--good) }
+main { max-width:1320px; margin:0 auto; padding:28px 24px 80px }
+.eyebrow { color:var(--accent); font-weight:700 }
+h1 { font-size:38px; line-height:1.05; margin:6px 0 4px; letter-spacing:-.02em; font-weight:800 }
+.titlebar { display:flex; align-items:flex-end; justify-content:space-between; border-left:2px solid var(--line); padding-left:24px; margin-bottom:24px }
+.grid4 { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); border-top:1px solid var(--line); border-left:1px solid var(--line) }
+.mod { background:var(--panel); padding:24px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-height:160px; text-decoration:none; display:block }
+.mod:hover { background:var(--hover) } .mod h3 { margin:0 0 8px; font-size:15px; letter-spacing:.08em; text-transform:uppercase } .mod p { margin:0; color:var(--ink2); font-size:13px }
+.badge { display:inline-block; font-family:var(--mono); font-size:10px; letter-spacing:.1em; padding:2px 6px; border:1px solid var(--line); color:var(--muted); margin-top:10px }
+.badge.live { border-color:var(--accent); color:var(--accent) }
+.panel { background:var(--panel); border:1px solid var(--line); padding:20px; margin-bottom:20px }
+.panel h2 { margin:0 0 14px; font-size:13px } .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center }
+select, input, button, textarea { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); padding:7px 10px }
+button { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); cursor:pointer; font-family:var(--mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase }
+button.ghost { background:transparent; color:var(--accent) }
+.tag { font-family:var(--mono); font-size:10px; letter-spacing:.08em; padding:2px 6px; border:1px solid currentColor; display:inline-flex; gap:5px; align-items:center }
+.tag.critical { color:var(--critical) } .tag.warning { color:#b07a00 } .tag.good { color:var(--good) } .tag.serious { color:#b8532c }
+table { border-collapse:collapse; width:100%; font-size:12px } th, td { padding:5px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
+th { color:var(--muted); font-weight:500 } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
+td.sealed { color:var(--muted); font-style:italic }
+details summary { cursor:pointer; color:var(--ink2); margin:8px 0; font-size:12px }
+.split { display:grid; grid-template-columns:3fr 1fr; gap:16px } @media (max-width:900px) { .split { grid-template-columns:1fr } }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px }
+.stat { background:var(--card); border:1px solid var(--line); padding:12px } .stat .v { font-size:26px; font-weight:600 } .stat .l { color:var(--muted) }
+.empty { color:var(--muted); padding:20px 0 }
+dialog { background:var(--card); color:var(--ink); border:1px solid var(--critical); padding:22px; max-width:560px; width:92vw }
+dialog::backdrop { background:rgba(0,0,0,.55) } dialog h2 { margin:0 0 10px; font-size:18px } dialog label { display:block; margin:10px 0 4px; font-size:12px; color:var(--ink2) }
+dialog input { width:100% } dialog ul { margin:6px 0; padding-left:18px; color:var(--ink2) }
+button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:transparent; color:var(--ink); border-color:var(--line) }
+button:disabled { opacity:.4; cursor:not-allowed }
+</style>
+</head>
+<body>
+<header>
+  <a class="logo" href="#home"><i>P</i>PIONEER</a>
+  <nav class="mono" id="nav">
+    <a href="#home">Home</a><a href="#data">Data</a><a href="#config">Configuration</a><a href="/governance">Governance</a><a href="#alerts">Alerts</a><a href="#admin">Admin</a>
+  </nav>
+  <span class="mono" id="whoami" style="color:var(--ink2);white-space:nowrap"></span>
+</header>
+<div class="alertbar mono calm" id="alertbar"><span class="dot"></span><a href="#alerts" id="alerttext">Loading alerts…</a></div>
+<main id="view"></main>
+<dialog id="delDlg" aria-labelledby="delTitle"><form method="dialog" id="delForm">
+  <h2 id="delTitle">Delete data</h2><div id="delBody"></div>
+  <label for="delUser">Your name or role (recorded in the audit log)</label><input id="delUser" required autocomplete="name">
+  <label for="delReason">Reason (optional)</label><input id="delReason" placeholder="e.g. wrong file version loaded">
+  <label for="delConfirm">Type <b id="delPhrase"></b> to confirm</label><input id="delConfirm" autocomplete="off" spellcheck="false">
+  <div id="delErr" style="color:var(--critical);margin-top:8px"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:16px"><button type="button" class="plain" id="delCancel">Cancel</button><button type="button" class="danger" id="delGo" disabled>Delete permanently</button></div>
+</form></dialog>
+
+<script src="/static/studio.js"></script>
+<script src="/static/admin.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => v == null ? "—" : String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v, d = 1) => v == null ? "—" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d});
+const dt = v => v ? new Date(v).toLocaleDateString(undefined, {day: "2-digit", month: "short", year: "numeric"}) : "—";
+const api = p => fetch(p).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
+const post = (p, body) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})})
+  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
+const head = (eyebrow, title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">${eyebrow}</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
+const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
+let ME = {};
+
+async function loadAlerts() {
+  try { const j = await api("/api/alerts?status=open"), c = j.counts, bar = $("#alertbar");
+    bar.classList.toggle("calm", !c.critical);
+    $("#alerttext").textContent = c.open ? `${c.open} open alert(s) · ${c.critical} critical · ${c.warning} warning` : "No open alerts";
+  } catch { $("#alerttext").textContent = "Alerts unavailable"; }
+}
+
+// ------------------------------------------------------------------ home
+async function viewHome(v) {
+  const [ents, chain] = await Promise.all([api("/api/entities"), api("/api/audit/verify").catch(() => null)]);
+  const recs = ents.reduce((a, e) => a + e.records, 0), byMod = m => ents.filter(e => e.module === m).reduce((a, e) => a + e.records, 0);
+  const tiles = [["#data?entity=opportunity", "Sell side", "Opportunities, tenders, requirements, bids, costs and prices you may see.", `${num(byMod("sell"), 0)} records`],
+    ["#data?entity=supplier_bid_line", "Buy side", "Sourcing events and supplier bids. Prices, lead times and terms stay sealed until the audited opening.", `${num(byMod("buy"), 0)} records`],
+    ["#config", "Configuration", "Load files as batches, declare their classification and scope, map columns in Mapping Studio, publish through the trust gate.", "Bronze → Silver → Gold"],
+    ["/governance", "Data governance", "Trust grades, quarantine, certification, lineage, the hash-chained audit and the AI call log.", chain ? (chain.ok ? `audit chain intact · ${num(chain.entries, 0)} entries` : "▲ audit chain broken") : "governance module"],
+    ["#admin", "Admin console", "Users, clearances (Public … ITAR), need-to-know teams, groups, packs and the demo data.", "administrators"],
+    ["/docs", "API", "Every endpoint and schema (OpenAPI). The front-end guide is docs/FRONTEND_API.md.", "for developers"]];
+  v.innerHTML = head("Bid management // Phase 1 core", "PIONEER", `${num(recs, 0)} records you may see · clearances: ${esc((ME.clearances || []).join(", "))}`) +
+    `<div class="grid4">${tiles.map(([h, t, p, b]) => `<a class="mod" href="${h}"><h3>${t}</h3><p>${p}</p><span class="badge live">${esc(b)}</span></a>`).join("")}</div>
+     <p style="color:var(--ink2);font-size:13px;margin-top:18px">The bid workspace screens (dashboard, Review, Engineering, Production, Finance, Create Bid, Journal) come in Phase 2, and sourcing events, opening and scoring in Phase 3 (DESIGN.md section 8).</p>`;
+}
+
+// ------------------------------------------------------------------ data browser (generic data API)
+async function viewData(v) {
+  const p = new URLSearchParams(location.hash.split("?")[1] || ""), ents = await api("/api/entities");
+  const e = p.get("entity") || "opportunity", page = +(p.get("page") || 1), layer = p.get("layer") || "all";
+  const d = await api(`/api/entities/${encodeURIComponent(e)}`), r = await api(`/api/entities/${encodeURIComponent(e)}/records?layer=${layer}&page=${page}&page_size=50`);
+  const fields = d.fields.map(f => f.name), sealed = new Set((d.sealed || {}).fields || []);
+  v.innerHTML = head("Data // generic data API", esc(d.label).toUpperCase(), `${esc(d.description || "")} · module ${esc(d.module || "shared")}${d.sealed ? " · 🔒 = sealed field" : ""}`) +
+    `<div class="panel"><div class="row"><select id="ent" aria-label="Entity">${["shared", "facility", "sell", "buy"].map(dom => `<optgroup label="${dom}">${ents.filter(x => x.domain === dom).map(x => `<option value="${x.name}" ${x.name === e ? "selected" : ""}>${esc(x.label)} (${x.records})</option>`).join("")}</optgroup>`).join("")}</select>
+      <select id="lay" aria-label="Layer">${["all", "silver", "gold"].map(l => `<option ${l === layer ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <span style="color:var(--ink2)">${num(r.total, 0)} record(s) you may see · page ${r.page} of ${Math.max(r.pages, 1)}</span>
+      ${page > 1 ? `<a href="#data?entity=${e}&layer=${layer}&page=${page - 1}">← previous</a>` : ""}${page < r.pages ? `<a href="#data?entity=${e}&layer=${layer}&page=${page + 1}">next →</a>` : ""}</div></div>
+    <div class="panel" style="padding:0;overflow:auto"><table><tr>${fields.map(f => `<th>${esc(f)}${sealed.has(f) ? " 🔒" : ""}</th>`).join("")}<th>Classification</th><th>Grade</th></tr>
+      ${r.rows.map(x => `<tr>${fields.map(f => x._meta.redacted && x._meta.redacted.fields.includes(f) ? '<td class="sealed">sealed</td>' : `<td>${esc(x[f])}</td>`).join("")}<td>${esc(x._meta.classification)}</td><td>${esc(x._meta.grade)}</td></tr>`).join("")
+        || `<tr><td colspan="${fields.length + 2}" class="empty">No records you may see. Records need your module, your clearance for their classification, and (for scoped records) a place on the team.</td></tr>`}</table></div>`;
+  $("#ent").onchange = () => location.hash = `#data?entity=${$("#ent").value}&layer=${layer}`;
+  $("#lay").onchange = () => location.hash = `#data?entity=${e}&layer=${$("#lay").value}`;
+}
+
+// ------------------------------------------------------------------ configuration: load files with classification and scope
+async function viewConfig(v) {
+  v.innerHTML = head("Configuration // the one place data enters Pioneer", "CONFIGURATION", "Every file is hashed and kept in the object store; tables are profiled, mapped and governed (Bronze → Silver → Gold).") +
+    `<div class="panel"><h2 class="mono">Load files · Excel, CSV, JSON, PDF, text</h2>
+      <div class="row"><input type="file" id="files" multiple aria-label="Files to load"><input id="uname" placeholder="Your name or role" aria-label="Your name or role">
+        <select id="cls" aria-label="Classification">${LEVELS.map(c => `<option ${c === "Internal" ? "selected" : ""}>${c}</option>`).join("")}</select></div>
+      <div class="row" style="margin-top:10px"><input id="opp" placeholder="Opportunity id (need-to-know, optional)"><input id="evt" placeholder="Sourcing event id (optional)">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="sresp"> Supplier responses to this event (sealed until its opening)</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="review" checked> Review mappings in Mapping Studio before publishing</label><button id="up">Load</button></div>
+      <p style="color:var(--ink2);font-size:13px">The classification you choose travels with every record and decides who sees it and what may go to the AI (never CUI or ITAR). A scope limits the records to that opportunity's or event's team.</p>
+      <div id="loadMsg"></div><div id="batchList"></div></div>
+    <div class="panel"><div class="row" style="justify-content:space-between"><h2 class="mono" style="margin:0">Loaded data</h2><button class="danger" id="delAll">Delete all data…</button></div>
+      <p style="color:var(--ink2);font-size:13px">Deleting a source removes it from Bronze, Silver and Gold and its quarantine items. The deletion is kept in the audit log. Original files stay in the object store under their retention rule.</p><div id="sources"></div></div>`;
+  $("#uname").value = localStorage.pioneerUser || "";
+  $("#up").onclick = async () => {
+    const files = [...$("#files").files], user = $("#uname").value.trim();
+    if (!files.length) return $("#loadMsg").innerHTML = '<p style="color:var(--critical)">Choose one or more files first.</p>';
+    if (!user) return $("#loadMsg").innerHTML = '<p style="color:var(--critical)">Enter your name or role (it is recorded with every decision).</p>';
+    localStorage.pioneerUser = user;
+    const fd = new FormData(); files.forEach(f => fd.append("files", f));
+    fd.append("user", user); fd.append("mode", $("#review").checked ? "review" : "auto"); fd.append("classification", $("#cls").value);
+    fd.append("name", files.length === 1 ? files[0].name : `${files.length} files · ${new Date().toLocaleString()}`);
+    if ($("#opp").value.trim()) fd.append("opportunity_id", $("#opp").value.trim());
+    if ($("#evt").value.trim()) fd.append("sourcing_event_id", $("#evt").value.trim());
+    if ($("#sresp").checked) fd.append("supplier_responses", "true");
+    $("#up").disabled = true; $("#loadMsg").innerHTML = '<p style="color:var(--muted)">Loading…</p>';
+    const r = await fetch("/api/batches", {method: "POST", body: fd}), j = await r.json().catch(() => ({}));
+    $("#up").disabled = false;
+    if (!r.ok) return $("#loadMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(j.detail)}</p>`;
+    loadAlerts(); location.hash = "#batch/" + j._id;
+  };
+  const bs = (await api("/api/batches")).slice(0, 10);
+  $("#batchList").innerHTML = bs.length ? `<table><tr><th>Batch</th><th>Loaded</th><th>By</th><th>Classification</th><th>Scope / seal</th><th class="n">Sources</th><th class="n">Rows</th><th>Status</th></tr>${bs.map(b => `<tr>
+    <td><a href="#batch/${b._id}">${esc(b.name)}</a></td><td>${dt(b.created_at)}</td><td>${esc(b.created_by)}</td><td>${esc(b.data_classification)}</td>
+    <td>${esc(Object.values(b.scope || {}).join(", ") || "organisation-wide")}${b.seal ? ' <span class="tag warning">sealed</span>' : ""}</td><td class="n">${b.objects}</td><td class="n">${num(b.rows, 0)}</td>
+    <td>${Object.entries(b.counts).map(([k, n]) => `<span class="tag ${k === "PUBLISHED" ? "good" : k === "READY" ? "" : "warning"}">${n} ${esc(k.replace("_", " ").toLowerCase())}</span>`).join(" ")}</td></tr>`).join("")}</table>` : "";
+  const src = await api("/api/data/sources");
+  $("#sources").innerHTML = src.length ? `<table><tr><th>Source</th><th>Entities</th><th class="n">Records</th><th>Last loaded</th><th></th></tr>${src.slice(0, 60).map(s => `<tr><td>${esc(s.source_id)}</td><td>${esc(s.entities.join(", "))}</td><td class="n">${num(s.records, 0)}</td><td>${dt(s.last_loaded)}</td>
+    <td><button class="plain" data-src="${esc(s.source_id)}" style="padding:3px 8px;font-size:10px;color:var(--critical)">Delete…</button></td></tr>`).join("")}</table>` : '<p class="empty">Nothing loaded yet.</p>';
+  const del = async (source) => { const what = source || "ALL data", phrase = source || "DELETE ALL";
+    const u = prompt(`Delete ${what}? Type your name or role to continue (recorded in the audit log).`, localStorage.pioneerUser || ""); if (!u) return;
+    if (prompt(`Type ${phrase} to confirm`) !== phrase) return;
+    try { await post(source ? `/api/data/sources/${encodeURIComponent(source)}/delete` : "/api/data/delete-all", {confirm: phrase, user: u}); route(); } catch (e) { alert(e.message); } };
+  document.querySelectorAll("[data-src]").forEach(b => b.onclick = () => del(b.dataset.src));
+  $("#delAll").onclick = () => del(null);
+}
+
+// ------------------------------------------------------------------ Alert Center
+async function viewAlerts(v) {
+  const j = await api("/api/alerts");
+  v.innerHTML = head("Alert Center", "ALERTS", `${j.counts.open} open · ${j.counts.critical} critical · ${j.counts.warning} warning · ${j.counts.info} info`) +
+    `<div class="panel" style="padding:0;overflow:auto"><table><tr><th>Level</th><th>Category</th><th>Subject</th><th>Alert</th><th>Status</th><th></th></tr>
+    ${j.items.map(a => `<tr><td><span class="tag ${a.level === "critical" ? "critical" : a.level === "warning" ? "warning" : ""}">${esc(a.level)}</span></td><td>${esc(a.category)}</td><td>${esc(a.subject)}</td>
+      <td>${esc(a.text)}${a.link ? ` <a href="${esc(a.link)}">open</a>` : ""}</td><td>${esc(a.status)}${a.owner ? " · " + esc(a.owner) : ""}</td>
+      <td style="white-space:nowrap">${a.status === "NEW" ? `<button class="plain" data-act="acknowledge" data-key="${a.key}" style="padding:3px 8px;font-size:10px">Acknowledge</button>` : ""}
+        ${a.status !== "RESOLVED" ? `<button class="plain" data-act="resolve" data-key="${a.key}" style="padding:3px 8px;font-size:10px">Resolve</button>` : `<button class="plain" data-act="reopen" data-key="${a.key}" style="padding:3px 8px;font-size:10px">Reopen</button>`}</td></tr>`).join("")
+      || '<tr><td colspan=6 class="empty">No alerts</td></tr>'}</table></div>`;
+  v.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => {
+    const note = b.dataset.act === "resolve" ? prompt("How was it resolved?") : ""; if (note === null) return;
+    try { await post(`/api/alerts/${b.dataset.key}/${b.dataset.act}`, {user: ME.username || localStorage.pioneerUser || "", note}); viewAlerts(v); loadAlerts(); } catch (e) { alert(e.message); } });
+}
+
+const VIEWS = {...(window.STUDIO_VIEWS || {}), ...(window.ADMIN_VIEWS || {}), home: viewHome, data: viewData, config: viewConfig, alerts: viewAlerts};
+async function route() {
+  const key = (location.hash.slice(1).split(/[/?]/)[0]) || "home";
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + key));
+  const v = $("#view");
+  try { await (VIEWS[key] || viewHome)(v); } catch (e) { v.innerHTML = `<p class="empty">Could not load (${esc(e.message)}).</p>`; }
+}
+addEventListener("hashchange", route);
+(async () => {
+  const r = await fetch("/api/auth/me"); if (r.status === 401) { location.href = "/login?next=/"; return; }
+  ME = await r.json();
+  const need = {"#config": "configuration", "/governance": "governance", "#admin": "admin"};
+  document.querySelectorAll("#nav a").forEach(a => { const m = need[a.getAttribute("href")]; if (m && !(ME.modules || []).includes(m)) a.remove(); });
+  $("#whoami").innerHTML = ME.username ? `<a href="#account">${esc(ME.display_name || ME.username)}</a> · <a href="#" id="signout">Sign out</a>` : "sign-in off";
+  const so = $("#signout"); if (so) so.onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
+  if (ME.must_change) location.hash = "#account";
+  loadAlerts(); route();
+})();
+</script>
+</body>
+</html>
