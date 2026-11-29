@@ -322,7 +322,8 @@ def merge_governance(cfg: dict) -> dict:
             cfg["required"].setdefault(name, req)
         if d.get("key"):
             cfg["keys"].setdefault(name, (d.get("key_mode", "snapshot"), list(d["key"])))
-            cfg["hard_keys"].setdefault(name, list(d["key"]))
+            # version defaults to 1 on load (pipeline._govern_fields), so a source need not carry it
+            cfg["hard_keys"].setdefault(name, [k for k in d["key"] if k != "version"])
         for f in d["fields"]:
             if f.get("allowed"):
                 cfg["enums"].setdefault(f"{name}.{f['name']}", list(f["allowed"]))
