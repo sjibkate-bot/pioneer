@@ -1,0 +1,4491 @@
+{
+ "id": "pioneer_core",
+ "name": "Pioneer core",
+ "description": "The Pioneer data model (DESIGN.md section 3): shared, facility capability and capacity, sell side and buy side. Always enabled.",
+ "always_on": true,
+ "entities": [
+  {
+   "name": "organisation",
+   "label": "Organisation",
+   "domain": "shared",
+   "description": "Customer, supplier, agency, or one of our own facilities (kind own_facility)",
+   "key": [
+    "organisation_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "organisation_id",
+     "type": "text",
+     "description": "Organisation identifier",
+     "synonyms": [
+      "orgid",
+      "organizationid",
+      "customerid",
+      "supplierid",
+      "vendorid"
+     ],
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name",
+     "synonyms": [
+      "organisationname",
+      "organizationname",
+      "companyname",
+      "suppliername",
+      "customername"
+     ],
+     "required": true
+    },
+    {
+     "name": "kind",
+     "type": "text",
+     "description": "customer / supplier / own_facility / agency",
+     "synonyms": [
+      "type",
+      "orgtype",
+      "organisationtype"
+     ],
+     "allowed": [
+      "customer",
+      "supplier",
+      "own_facility",
+      "agency"
+     ]
+    },
+    {
+     "name": "registration_number",
+     "type": "text",
+     "description": "Company / tax registration number",
+     "synonyms": [
+      "registrationno",
+      "companyno",
+      "taxid"
+     ]
+    },
+    {
+     "name": "country",
+     "type": "text",
+     "description": "Country (ISO 3166)",
+     "synonyms": [
+      "countrycode",
+      "nation"
+     ]
+    },
+    {
+     "name": "certifications",
+     "type": "text",
+     "description": "Certifications held (AS9100, ISO 9001, ITAR-registered ...)",
+     "synonyms": [
+      "certs",
+      "qualitycertifications"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "contact",
+   "label": "Contact",
+   "domain": "shared",
+   "description": "Contact",
+   "key": [
+    "contact_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "contact_id",
+     "type": "text",
+     "description": "Contact identifier",
+     "synonyms": [
+      "contactno"
+     ],
+     "required": true
+    },
+    {
+     "name": "organisation_id",
+     "type": "text",
+     "description": "Organisation",
+     "synonyms": [
+      "orgid",
+      "organizationid",
+      "company"
+     ]
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name"
+    },
+    {
+     "name": "role",
+     "type": "text",
+     "description": "Role, e.g. buyer, contracting officer",
+     "synonyms": [
+      "title",
+      "jobtitle"
+     ]
+    },
+    {
+     "name": "email",
+     "type": "text",
+     "description": "Email address",
+     "synonyms": [
+      "mail",
+      "emailaddress"
+     ]
+    },
+    {
+     "name": "phone",
+     "type": "text",
+     "description": "Phone",
+     "synonyms": [
+      "telephone",
+      "tel"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "document",
+   "label": "Document",
+   "domain": "shared",
+   "description": "Every file lands here first (Bronze)",
+   "key": [
+    "sha256"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sha256",
+     "type": "text",
+     "description": "SHA-256 of the file content (same hash = same document)",
+     "synonyms": [
+      "hash",
+      "filehash"
+     ],
+     "required": true
+    },
+    {
+     "name": "filename",
+     "type": "text",
+     "description": "File name",
+     "synonyms": [
+      "file",
+      "name"
+     ]
+    },
+    {
+     "name": "mime",
+     "type": "text",
+     "description": "Media type",
+     "synonyms": [
+      "contenttype",
+      "mimetype"
+     ]
+    },
+    {
+     "name": "size_bytes",
+     "type": "number",
+     "description": "Size in bytes",
+     "synonyms": [
+      "size",
+      "bytes"
+     ]
+    },
+    {
+     "name": "storage_uri",
+     "type": "text",
+     "description": "Where the original file is kept"
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "supersedes_sha256",
+     "type": "text",
+     "description": "Document this one replaces"
+    },
+    {
+     "name": "page_count",
+     "type": "number",
+     "description": "Pages"
+    },
+    {
+     "name": "text_status",
+     "type": "text",
+     "description": "Text extraction status",
+     "allowed": [
+      "pending",
+      "done",
+      "failed",
+      "not needed"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "journal_entry",
+   "label": "Journal entry",
+   "domain": "shared",
+   "description": "Append-only journal per opportunity (storyboard Journal)",
+   "key": [
+    "journal_entry_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "journal_entry_id",
+     "type": "text",
+     "description": "Journal entry identifier",
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "author",
+     "type": "text",
+     "description": "Who wrote it",
+     "synonyms": [
+      "user",
+      "by"
+     ],
+     "required": true
+    },
+    {
+     "name": "entry_at",
+     "type": "date",
+     "description": "When",
+     "synonyms": [
+      "date",
+      "createdat",
+      "timestamp"
+     ],
+     "required": true
+    },
+    {
+     "name": "entry_text",
+     "type": "text",
+     "description": "Entry text",
+     "synonyms": [
+      "text",
+      "note",
+      "comment"
+     ],
+     "required": true
+    },
+    {
+     "name": "certified_no_classified",
+     "type": "text",
+     "description": "Author certified the entry holds no classified information",
+     "synonyms": [
+      "certified"
+     ],
+     "required": true,
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "fx_rate",
+   "label": "FX rate",
+   "domain": "shared",
+   "description": "Effective-dated exchange rates used to normalise supplier quotes",
+   "key": [
+    "currency",
+    "base_currency",
+    "effective_from"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ],
+     "required": true
+    },
+    {
+     "name": "base_currency",
+     "type": "text",
+     "description": "Base currency (ISO 4217)",
+     "synonyms": [
+      "basecurrency",
+      "tocurrency"
+     ],
+     "required": true
+    },
+    {
+     "name": "rate",
+     "type": "number",
+     "description": "Units of base currency per unit of currency",
+     "synonyms": [
+      "fxrate",
+      "exchangerate"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "effective_from",
+     "type": "date",
+     "description": "Rate valid from",
+     "synonyms": [
+      "validfrom",
+      "from",
+      "startdate"
+     ],
+     "required": true
+    },
+    {
+     "name": "effective_to",
+     "type": "date",
+     "description": "Rate valid to",
+     "synonyms": [
+      "validto",
+      "to",
+      "enddate"
+     ]
+    },
+    {
+     "name": "rate_source",
+     "type": "text",
+     "description": "Where the rate comes from",
+     "synonyms": [
+      "source"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "capability",
+   "label": "Capability",
+   "domain": "facility",
+   "description": "Capability",
+   "key": [
+    "capability_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "capability_id",
+     "type": "text",
+     "description": "Capability identifier",
+     "required": true
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ],
+     "required": true
+    },
+    {
+     "name": "category",
+     "type": "text",
+     "description": "Machining, Fabrication, Inspection, Heat treatment, Finishing ...",
+     "synonyms": [
+      "capabilitycategory",
+      "processcategory"
+     ],
+     "required": true
+    },
+    {
+     "name": "process",
+     "type": "text",
+     "description": "Process",
+     "synonyms": [
+      "processname",
+      "operation"
+     ]
+    },
+    {
+     "name": "specification",
+     "type": "text",
+     "description": "Specification / standard",
+     "synonyms": [
+      "spec",
+      "standard"
+     ]
+    },
+    {
+     "name": "limits",
+     "type": "text",
+     "description": "Limits: material, size, tolerance",
+     "synonyms": [
+      "limitations",
+      "envelope"
+     ]
+    },
+    {
+     "name": "evidence",
+     "type": "text",
+     "description": "Evidence (approval, certificate, first article)",
+     "synonyms": [
+      "proof",
+      "certificate"
+     ]
+    },
+    {
+     "name": "valid_until",
+     "type": "date",
+     "description": "Valid until",
+     "synonyms": [
+      "expiry",
+      "expires",
+      "validto"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "work_center",
+   "label": "Work centre",
+   "domain": "facility",
+   "description": "Work centre",
+   "key": [
+    "work_center_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "work_center_id",
+     "type": "text",
+     "description": "Work centre identifier",
+     "synonyms": [
+      "workcenter",
+      "workcentre",
+      "wc"
+     ],
+     "required": true
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ]
+    },
+    {
+     "name": "rcc",
+     "type": "text",
+     "description": "Resource control centre (work centre code)",
+     "synonyms": [
+      "rcc",
+      "resourcecontrolcenter",
+      "workcentercode"
+     ]
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name"
+    },
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    },
+    {
+     "name": "calendar",
+     "type": "text",
+     "description": "Working calendar",
+     "synonyms": [
+      "shiftcalendar",
+      "shifts"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "machine",
+   "label": "Machine",
+   "domain": "facility",
+   "description": "Machine",
+   "key": [
+    "machine_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "machine_id",
+     "type": "text",
+     "description": "Machine identifier",
+     "synonyms": [
+      "machine",
+      "equipment",
+      "equipmentno"
+     ],
+     "required": true
+    },
+    {
+     "name": "work_center_id",
+     "type": "text",
+     "description": "Work centre identifier",
+     "synonyms": [
+      "workcenter",
+      "workcentre",
+      "wc"
+     ]
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ]
+    },
+    {
+     "name": "rcc",
+     "type": "text",
+     "description": "Resource control centre (work centre code)",
+     "synonyms": [
+      "rcc",
+      "resourcecontrolcenter",
+      "workcentercode"
+     ]
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name"
+    },
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "skill",
+   "label": "Skill",
+   "domain": "facility",
+   "description": "Skill",
+   "key": [
+    "skill_code"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "skill_code",
+     "type": "text",
+     "description": "Skill code (MQ, AS, AJ, DJ ...)",
+     "synonyms": [
+      "skill",
+      "skillcode",
+      "trade",
+      "craft"
+     ],
+     "required": true
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    },
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tool",
+   "label": "Tool",
+   "domain": "facility",
+   "description": "Tool",
+   "key": [
+    "tool_code"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "tool_code",
+     "type": "text",
+     "description": "Tool code",
+     "synonyms": [
+      "tool",
+      "toolno",
+      "toolcode"
+     ],
+     "required": true
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    },
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "work_card",
+   "label": "Work card",
+   "domain": "facility",
+   "description": "Reusable library of operations; copied into a bid, never edited in place",
+   "key": [
+    "work_card_id",
+    "version"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "work_card_id",
+     "type": "text",
+     "description": "Work card identifier",
+     "synonyms": [
+      "workcard",
+      "workcardno",
+      "routing",
+      "routingno"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ]
+    },
+    {
+     "name": "part_family",
+     "type": "text",
+     "description": "Part or process family",
+     "synonyms": [
+      "family",
+      "processfamily"
+     ]
+    },
+    {
+     "name": "part_number",
+     "type": "text",
+     "description": "Part number",
+     "synonyms": [
+      "partno",
+      "pn",
+      "partnumber",
+      "item",
+      "itemno",
+      "material"
+     ]
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "work_card_operation",
+   "label": "Work card operation",
+   "domain": "facility",
+   "description": "Work card operation",
+   "key": [
+    "work_card_id",
+    "version",
+    "seq"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "work_card_id",
+     "type": "text",
+     "description": "Work card identifier",
+     "synonyms": [
+      "workcard",
+      "workcardno",
+      "routing",
+      "routingno"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "seq",
+     "type": "number",
+     "description": "Operation sequence",
+     "synonyms": [
+      "op",
+      "opno",
+      "operation",
+      "sequence"
+     ],
+     "required": true
+    },
+    {
+     "name": "rcc",
+     "type": "text",
+     "description": "Resource control centre (work centre code)",
+     "synonyms": [
+      "rcc",
+      "resourcecontrolcenter",
+      "workcentercode"
+     ]
+    },
+    {
+     "name": "machine_id",
+     "type": "text",
+     "description": "Machine identifier",
+     "synonyms": [
+      "machine",
+      "equipment"
+     ]
+    },
+    {
+     "name": "skill_code",
+     "type": "text",
+     "description": "Skill code",
+     "synonyms": [
+      "skill",
+      "trade"
+     ]
+    },
+    {
+     "name": "tool_code",
+     "type": "text",
+     "description": "Tool code",
+     "synonyms": [
+      "tool",
+      "toolno"
+     ]
+    },
+    {
+     "name": "gate",
+     "type": "text",
+     "description": "Gate / inspection point",
+     "synonyms": [
+      "inspectiongate"
+     ]
+    },
+    {
+     "name": "crew",
+     "type": "number",
+     "description": "Operators on the operation",
+     "synonyms": [
+      "operators",
+      "crewsize",
+      "men"
+     ],
+     "min": 0
+    },
+    {
+     "name": "setup_hrs",
+     "type": "number",
+     "description": "Setup hours",
+     "synonyms": [
+      "setup",
+      "setuphours"
+     ],
+     "min": 0
+    },
+    {
+     "name": "setup_basis",
+     "type": "text",
+     "description": "per lot / per unit / once",
+     "synonyms": [
+      "setupper"
+     ],
+     "allowed": [
+      "per lot",
+      "per unit",
+      "once"
+     ]
+    },
+    {
+     "name": "run_hrs_per_unit",
+     "type": "number",
+     "description": "Run hours per unit",
+     "synonyms": [
+      "run",
+      "runhours",
+      "runtime",
+      "hoursperunit"
+     ],
+     "min": 0
+    },
+    {
+     "name": "inspection_flag",
+     "type": "text",
+     "description": "Inspection operation",
+     "synonyms": [
+      "inspection"
+     ],
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "subcontract_flag",
+     "type": "text",
+     "description": "Subcontracted operation",
+     "synonyms": [
+      "subcontract",
+      "outside"
+     ],
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "labor_rate",
+   "label": "Labour rate",
+   "domain": "facility",
+   "description": "Effective-dated labour rate",
+   "key": [
+    "rate_class",
+    "effective_from"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "description": "Rate per hour",
+     "synonyms": [
+      "rate",
+      "hourlyrate",
+      "price",
+      "cost"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "effective_from",
+     "type": "date",
+     "description": "Rate valid from",
+     "synonyms": [
+      "validfrom",
+      "from",
+      "startdate"
+     ],
+     "required": true
+    },
+    {
+     "name": "effective_to",
+     "type": "date",
+     "description": "Rate valid to",
+     "synonyms": [
+      "validto",
+      "to",
+      "enddate"
+     ]
+    },
+    {
+     "name": "owner",
+     "type": "text",
+     "description": "Rate owner (Finance)",
+     "synonyms": [
+      "rateowner"
+     ]
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    }
+   ]
+  },
+  {
+   "name": "machine_rate",
+   "label": "Machine rate",
+   "domain": "facility",
+   "description": "Effective-dated machine rate",
+   "key": [
+    "rate_class",
+    "effective_from"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "description": "Rate per hour",
+     "synonyms": [
+      "rate",
+      "hourlyrate",
+      "price",
+      "cost"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "effective_from",
+     "type": "date",
+     "description": "Rate valid from",
+     "synonyms": [
+      "validfrom",
+      "from",
+      "startdate"
+     ],
+     "required": true
+    },
+    {
+     "name": "effective_to",
+     "type": "date",
+     "description": "Rate valid to",
+     "synonyms": [
+      "validto",
+      "to",
+      "enddate"
+     ]
+    },
+    {
+     "name": "owner",
+     "type": "text",
+     "description": "Rate owner (Finance)",
+     "synonyms": [
+      "rateowner"
+     ]
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    }
+   ]
+  },
+  {
+   "name": "tool_rate",
+   "label": "Tool rate",
+   "domain": "facility",
+   "description": "Effective-dated tool rate",
+   "key": [
+    "rate_class",
+    "effective_from"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "rate_class",
+     "type": "text",
+     "description": "Rate class used to look up the hourly rate",
+     "synonyms": [
+      "rateclass",
+      "rateclasscode"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "description": "Rate per hour",
+     "synonyms": [
+      "rate",
+      "hourlyrate",
+      "price",
+      "cost"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "effective_from",
+     "type": "date",
+     "description": "Rate valid from",
+     "synonyms": [
+      "validfrom",
+      "from",
+      "startdate"
+     ],
+     "required": true
+    },
+    {
+     "name": "effective_to",
+     "type": "date",
+     "description": "Rate valid to",
+     "synonyms": [
+      "validto",
+      "to",
+      "enddate"
+     ]
+    },
+    {
+     "name": "owner",
+     "type": "text",
+     "description": "Rate owner (Finance)",
+     "synonyms": [
+      "rateowner"
+     ]
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    }
+   ]
+  },
+  {
+   "name": "material_item",
+   "label": "Material item",
+   "domain": "facility",
+   "description": "Material item",
+   "key": [
+    "part_number"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "part_number",
+     "type": "text",
+     "description": "Part number",
+     "synonyms": [
+      "partno",
+      "pn",
+      "partnumber",
+      "item",
+      "itemno",
+      "material"
+     ],
+     "required": true
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    },
+    {
+     "name": "ui",
+     "type": "text",
+     "description": "Unit of issue",
+     "synonyms": [
+      "unitofissue",
+      "ui"
+     ]
+    },
+    {
+     "name": "unit_cost",
+     "type": "number",
+     "description": "Cost per unit",
+     "synonyms": [
+      "unitcost",
+      "cost",
+      "price",
+      "unitprice"
+     ],
+     "min": 0
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "on_hand",
+     "type": "number",
+     "description": "Quantity on hand",
+     "synonyms": [
+      "onhand",
+      "stock",
+      "qtyonhand"
+     ],
+     "min": 0
+    },
+    {
+     "name": "expected_receipt_qty",
+     "type": "number",
+     "description": "Quantity on order",
+     "synonyms": [
+      "onorder",
+      "dueinqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "expected_receipt_date",
+     "type": "date",
+     "description": "Expected receipt date",
+     "synonyms": [
+      "duein",
+      "expecteddate",
+      "eta"
+     ]
+    },
+    {
+     "name": "lead_time_days",
+     "type": "number",
+     "description": "Lead time in days",
+     "synonyms": [
+      "leadtime",
+      "leadtimedays"
+     ],
+     "min": 0
+    }
+   ]
+  },
+  {
+   "name": "capacity_slot",
+   "label": "Capacity slot",
+   "domain": "facility",
+   "description": "Available and committed hours per work centre and day (source: open decision 1)",
+   "key": [
+    "work_center_id",
+    "slot_date"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "work_center_id",
+     "type": "text",
+     "description": "Work centre identifier",
+     "synonyms": [
+      "workcenter",
+      "workcentre",
+      "wc"
+     ],
+     "required": true
+    },
+    {
+     "name": "slot_date",
+     "type": "date",
+     "description": "Date",
+     "synonyms": [
+      "date",
+      "day"
+     ],
+     "required": true
+    },
+    {
+     "name": "available_hrs",
+     "type": "number",
+     "description": "Available hours",
+     "synonyms": [
+      "available",
+      "capacity",
+      "availablehours"
+     ],
+     "min": 0
+    },
+    {
+     "name": "committed_hrs",
+     "type": "number",
+     "description": "Committed hours",
+     "synonyms": [
+      "committed",
+      "load",
+      "committedhours"
+     ],
+     "min": 0
+    }
+   ]
+  },
+  {
+   "name": "opportunity",
+   "label": "Opportunity",
+   "domain": "sell",
+   "description": "One per facility per RFQ (storyboard dashboard row)",
+   "key": [
+    "opportunity_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "customer_id",
+     "type": "text",
+     "description": "Customer organisation",
+     "synonyms": [
+      "customer",
+      "buyerorg",
+      "agency"
+     ]
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "description": "Title",
+     "synonyms": [
+      "name",
+      "subject"
+     ],
+     "required": true
+    },
+    {
+     "name": "source",
+     "type": "text",
+     "description": "Where it came from",
+     "synonyms": [
+      "channel",
+      "origin"
+     ],
+     "allowed": [
+      "shared queue",
+      "matching",
+      "portal",
+      "manual",
+      "email"
+     ]
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ]
+    },
+    {
+     "name": "stage",
+     "type": "text",
+     "description": "Bid step",
+     "synonyms": [
+      "bidstep",
+      "step",
+      "phase"
+     ],
+     "required": true,
+     "allowed": [
+      "New",
+      "Review",
+      "Engineering",
+      "Production",
+      "Finance",
+      "Bid Approval",
+      "Submitted",
+      "No Bid",
+      "Closed",
+      "Won",
+      "Lost"
+     ]
+    },
+    {
+     "name": "owner",
+     "type": "text",
+     "description": "Bid owner",
+     "synonyms": [
+      "bidowner",
+      "manager",
+      "assignedto"
+     ]
+    },
+    {
+     "name": "due_at",
+     "type": "date",
+     "description": "Response due date and time",
+     "synonyms": [
+      "duedate",
+      "responsedue",
+      "closingdate",
+      "due"
+     ],
+     "required": true
+    },
+    {
+     "name": "due_time_zone",
+     "type": "text",
+     "description": "Time zone of the due time (IANA)",
+     "synonyms": [
+      "timezone",
+      "tz"
+     ]
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "description": "on time / due soon / late / late start",
+     "synonyms": [
+      "rfqstatus"
+     ],
+     "allowed": [
+      "on time",
+      "due soon",
+      "late",
+      "late start"
+     ]
+    },
+    {
+     "name": "match_score",
+     "type": "number",
+     "description": "Capability match score, percent",
+     "synonyms": [
+      "matchscore",
+      "match"
+     ],
+     "min": 0
+    },
+    {
+     "name": "match_met",
+     "type": "number",
+     "description": "Capabilities met",
+     "synonyms": [
+      "met"
+     ],
+     "min": 0
+    },
+    {
+     "name": "match_possible",
+     "type": "number",
+     "description": "Capabilities possible",
+     "synonyms": [
+      "possible"
+     ],
+     "min": 0
+    },
+    {
+     "name": "match_needed",
+     "type": "number",
+     "description": "Capabilities needed",
+     "synonyms": [
+      "needed"
+     ],
+     "min": 0
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   },
+   "freshness_field": "due_at",
+   "freshness_days": 365
+  },
+  {
+   "name": "tender",
+   "label": "Tender (RFQ)",
+   "domain": "sell",
+   "description": "Tender (RFQ)",
+   "key": [
+    "issued_by",
+    "rfq_number",
+    "revision"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "tender_id",
+     "type": "text",
+     "description": "Tender identifier",
+     "synonyms": [
+      "tenderid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "rfq_number",
+     "type": "text",
+     "description": "RFQ / solicitation number",
+     "synonyms": [
+      "rfq",
+      "rfqno",
+      "solicitation",
+      "solicitationnumber",
+      "rfpnumber"
+     ],
+     "required": true
+    },
+    {
+     "name": "revision",
+     "type": "text",
+     "description": "RFQ revision / amendment",
+     "synonyms": [
+      "rev",
+      "amendment",
+      "amendmentno"
+     ],
+     "required": true
+    },
+    {
+     "name": "issued_by",
+     "type": "text",
+     "description": "Issuing organisation",
+     "synonyms": [
+      "issuer",
+      "agency",
+      "buyer"
+     ],
+     "required": true
+    },
+    {
+     "name": "buyer_contact_id",
+     "type": "text",
+     "description": "Buyer contact",
+     "synonyms": [
+      "buyercontact",
+      "contractingofficer"
+     ]
+    },
+    {
+     "name": "issue_date",
+     "type": "date",
+     "description": "Issue date",
+     "synonyms": [
+      "issued",
+      "dateissued"
+     ]
+    },
+    {
+     "name": "response_due_at",
+     "type": "date",
+     "description": "Response due date and time",
+     "synonyms": [
+      "responsedue",
+      "closingdate",
+      "quotedue"
+     ]
+    },
+    {
+     "name": "delivery_requested",
+     "type": "text",
+     "description": "Requested delivery: a date or 'N days ARO'",
+     "synonyms": [
+      "delivery",
+      "requireddelivery"
+     ]
+    },
+    {
+     "name": "contract_type",
+     "type": "text",
+     "description": "Contract type (FFP ...)",
+     "synonyms": [
+      "contracttype",
+      "pricingtype"
+     ]
+    },
+    {
+     "name": "fob",
+     "type": "text",
+     "description": "FOB point",
+     "synonyms": [
+      "fobpoint"
+     ]
+    },
+    {
+     "name": "inspection_point",
+     "type": "text",
+     "description": "Inspection / acceptance point",
+     "synonyms": [
+      "acceptance",
+      "inspection"
+     ]
+    },
+    {
+     "name": "destination",
+     "type": "text",
+     "description": "Ship-to destination",
+     "synonyms": [
+      "shipto"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "tender_line",
+   "label": "Tender line",
+   "domain": "sell",
+   "description": "Tender line",
+   "key": [
+    "tender_id",
+    "line_number"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "tender_line_id",
+     "type": "text",
+     "description": "Tender line identifier",
+     "required": true
+    },
+    {
+     "name": "tender_id",
+     "type": "text",
+     "description": "Tender",
+     "synonyms": [
+      "tender",
+      "rfq"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "line_number",
+     "type": "text",
+     "description": "Line / CLIN number",
+     "synonyms": [
+      "line",
+      "lineno",
+      "clin",
+      "item"
+     ],
+     "required": true
+    },
+    {
+     "name": "part_number",
+     "type": "text",
+     "description": "Part number",
+     "synonyms": [
+      "partno",
+      "pn",
+      "partnumber",
+      "item",
+      "itemno",
+      "material"
+     ]
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "description": "Quantity",
+     "synonyms": [
+      "qty",
+      "quantity",
+      "orderqty",
+      "requiredqty"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "uom",
+     "type": "text",
+     "description": "Unit of measure",
+     "synonyms": [
+      "unit",
+      "unitofmeasure",
+      "um"
+     ]
+    },
+    {
+     "name": "delivery_schedule",
+     "type": "text",
+     "description": "Delivery schedule, e.g. 180 days ARO",
+     "synonyms": [
+      "delivery",
+      "deliverydays",
+      "aro"
+     ]
+    },
+    {
+     "name": "drawing_number",
+     "type": "text",
+     "description": "Drawing number",
+     "synonyms": [
+      "drawing",
+      "dwg",
+      "dwgno"
+     ]
+    },
+    {
+     "name": "drawing_revision",
+     "type": "text",
+     "description": "Drawing revision",
+     "synonyms": [
+      "dwgrev",
+      "drawingrev"
+     ]
+    },
+    {
+     "name": "source_control",
+     "type": "text",
+     "description": "Source control / approved sources",
+     "synonyms": [
+      "approvedsource"
+     ]
+    },
+    {
+     "name": "end_item",
+     "type": "text",
+     "description": "End item",
+     "synonyms": [
+      "enditem",
+      "weaponsystem",
+      "platform"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "tender_document",
+   "label": "Tender document",
+   "domain": "sell",
+   "description": "Tender document",
+   "key": [
+    "tender_id",
+    "sha256"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "tender_id",
+     "type": "text",
+     "description": "Tender",
+     "synonyms": [
+      "tender",
+      "rfq"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "sha256",
+     "type": "text",
+     "description": "Document hash",
+     "synonyms": [
+      "hash"
+     ],
+     "required": true
+    },
+    {
+     "name": "role",
+     "type": "text",
+     "description": "RFQ, TDP drawing, QAP, spec, amendment",
+     "synonyms": [
+      "documentrole",
+      "doctype"
+     ],
+     "allowed": [
+      "RFQ",
+      "TDP drawing",
+      "QAP",
+      "spec",
+      "amendment",
+      "other"
+     ]
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "requirement",
+   "label": "Requirement",
+   "domain": "sell",
+   "description": "One row per 'shall'; drives the compliance matrix",
+   "key": [
+    "tender_id",
+    "ref"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "requirement_id",
+     "type": "text",
+     "description": "Requirement identifier",
+     "required": true
+    },
+    {
+     "name": "tender_id",
+     "type": "text",
+     "description": "Tender",
+     "synonyms": [
+      "tender",
+      "rfq"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "ref",
+     "type": "text",
+     "description": "Requirement reference (REQ-...)",
+     "synonyms": [
+      "reqid",
+      "reference",
+      "requirementno"
+     ],
+     "required": true
+    },
+    {
+     "name": "section",
+     "type": "text",
+     "description": "Section",
+     "synonyms": [
+      "para",
+      "paragraph"
+     ]
+    },
+    {
+     "name": "category",
+     "type": "text",
+     "description": "Requirement category",
+     "synonyms": [
+      "reqcategory",
+      "type"
+     ],
+     "allowed": [
+      "materials",
+      "dimensions",
+      "processes",
+      "standards",
+      "GD&T",
+      "specifications",
+      "features",
+      "inspection",
+      "QA",
+      "packaging",
+      "marking",
+      "certification",
+      "delivery",
+      "commercial",
+      "other"
+     ]
+    },
+    {
+     "name": "requirement_text",
+     "type": "text",
+     "description": "The requirement as written",
+     "synonyms": [
+      "text",
+      "requirement",
+      "shall"
+     ],
+     "required": true
+    },
+    {
+     "name": "mandatory",
+     "type": "text",
+     "description": "shall / must",
+     "synonyms": [
+      "shall",
+      "must"
+     ],
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "value",
+     "type": "text",
+     "description": "Value",
+     "synonyms": [
+      "requiredvalue"
+     ]
+    },
+    {
+     "name": "unit",
+     "type": "text",
+     "description": "Unit",
+     "synonyms": [
+      "uom"
+     ]
+    },
+    {
+     "name": "source_sha256",
+     "type": "text",
+     "description": "Source document"
+    },
+    {
+     "name": "source_page",
+     "type": "number",
+     "description": "Page",
+     "synonyms": [
+      "page"
+     ],
+     "min": 0
+    },
+    {
+     "name": "source_paragraph",
+     "type": "text",
+     "description": "Paragraph / box on the page",
+     "synonyms": [
+      "paragraph"
+     ]
+    },
+    {
+     "name": "extraction_method",
+     "type": "text",
+     "description": "rule / OCR / AI / manual",
+     "synonyms": [
+      "method"
+     ],
+     "allowed": [
+      "rule",
+      "OCR",
+      "AI",
+      "manual"
+     ]
+    },
+    {
+     "name": "extraction_confidence",
+     "type": "number",
+     "description": "Extraction confidence 0-100",
+     "synonyms": [
+      "confidence"
+     ],
+     "min": 0
+    },
+    {
+     "name": "reviewed_by",
+     "type": "text",
+     "description": "Person who accepted the extraction",
+     "synonyms": [
+      "reviewer"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "requirement_disposition",
+   "label": "Requirement disposition",
+   "domain": "sell",
+   "description": "Requirement disposition",
+   "key": [
+    "requirement_id",
+    "bid_version_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "requirement_id",
+     "type": "text",
+     "description": "Requirement",
+     "synonyms": [
+      "requirement"
+     ],
+     "required": true
+    },
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "disposition",
+     "type": "text",
+     "description": "in-house / qualified subcontract / clarification / unavailable",
+     "synonyms": [
+      "status"
+     ],
+     "required": true,
+     "allowed": [
+      "in-house",
+      "qualified subcontract",
+      "clarification",
+      "unavailable"
+     ]
+    },
+    {
+     "name": "evidence",
+     "type": "text",
+     "description": "Evidence (capability id, document)",
+     "synonyms": [
+      "proof"
+     ]
+    },
+    {
+     "name": "decided_by",
+     "type": "text",
+     "description": "Decided by",
+     "synonyms": [
+      "by"
+     ]
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "description": "Reason",
+     "synonyms": [
+      "why",
+      "rationale"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "bid",
+   "label": "Bid",
+   "domain": "sell",
+   "description": "Bid",
+   "key": [
+    "bid_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_id",
+     "type": "text",
+     "description": "Bid identifier",
+     "synonyms": [
+      "bid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "facility_id",
+     "type": "text",
+     "description": "Own facility (organisation of kind own_facility)",
+     "synonyms": [
+      "facility",
+      "site",
+      "plant",
+      "depot"
+     ]
+    },
+    {
+     "name": "current_version",
+     "type": "number",
+     "description": "Current bid version number",
+     "synonyms": [
+      "currentrevision"
+     ],
+     "min": 1
+    },
+    {
+     "name": "decision",
+     "type": "text",
+     "description": "bid / no-bid",
+     "synonyms": [
+      "bidnobid"
+     ],
+     "allowed": [
+      "bid",
+      "no-bid"
+     ]
+    },
+    {
+     "name": "no_bid_reason",
+     "type": "text",
+     "description": "No-bid reason",
+     "synonyms": [
+      "nobidreason"
+     ]
+    },
+    {
+     "name": "no_bid_by",
+     "type": "text",
+     "description": "No-bid decided by"
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "bid_version",
+   "label": "Bid version",
+   "domain": "sell",
+   "description": "Frozen when approved; any change after that is a new version",
+   "key": [
+    "bid_version_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "bid_id",
+     "type": "text",
+     "description": "Bid",
+     "synonyms": [
+      "bid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "kind",
+     "type": "text",
+     "description": "draft / review / submitted / clarification response / BAFO",
+     "synonyms": [
+      "versiontype"
+     ],
+     "allowed": [
+      "draft",
+      "review",
+      "submitted",
+      "clarification response",
+      "BAFO"
+     ]
+    },
+    {
+     "name": "state",
+     "type": "text",
+     "description": "Workflow state",
+     "synonyms": [
+      "status"
+     ]
+    },
+    {
+     "name": "frozen_at",
+     "type": "date",
+     "description": "Frozen (approved) at"
+    },
+    {
+     "name": "total_first_unit",
+     "type": "number",
+     "description": "First unit price"
+    },
+    {
+     "name": "total_additional_unit",
+     "type": "number",
+     "description": "Additional unit price"
+    },
+    {
+     "name": "total_price",
+     "type": "number",
+     "description": "Total price",
+     "synonyms": [
+      "total",
+      "totalprice",
+      "extendedprice"
+     ]
+    },
+    {
+     "name": "total_hours",
+     "type": "number",
+     "description": "Total hours"
+    },
+    {
+     "name": "total_material",
+     "type": "number",
+     "description": "Total material cost"
+    },
+    {
+     "name": "delivery_commitment_date",
+     "type": "date",
+     "description": "Committed delivery date"
+    },
+    {
+     "name": "driving_constraint",
+     "type": "text",
+     "description": "What drives the delivery date"
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "process_plan_line",
+   "label": "Process plan line",
+   "domain": "sell",
+   "description": "Process plan line",
+   "key": [
+    "bid_version_id",
+    "seq"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "seq",
+     "type": "number",
+     "description": "Operation sequence",
+     "synonyms": [
+      "op",
+      "opno",
+      "operation",
+      "sequence"
+     ],
+     "required": true
+    },
+    {
+     "name": "work_card_id",
+     "type": "text",
+     "description": "Copied from work card",
+     "synonyms": [
+      "workcard"
+     ]
+    },
+    {
+     "name": "work_card_version",
+     "type": "number",
+     "description": "Work card version"
+    },
+    {
+     "name": "work_card_op",
+     "type": "number",
+     "description": "Work card operation"
+    },
+    {
+     "name": "rcc",
+     "type": "text",
+     "description": "Resource control centre (work centre code)",
+     "synonyms": [
+      "rcc",
+      "resourcecontrolcenter",
+      "workcentercode"
+     ]
+    },
+    {
+     "name": "machine_id",
+     "type": "text",
+     "description": "Machine identifier",
+     "synonyms": [
+      "machine"
+     ]
+    },
+    {
+     "name": "skill_code",
+     "type": "text",
+     "description": "Skill code",
+     "synonyms": [
+      "skill"
+     ]
+    },
+    {
+     "name": "tool_code",
+     "type": "text",
+     "description": "Tool code",
+     "synonyms": [
+      "tool"
+     ]
+    },
+    {
+     "name": "gate",
+     "type": "text",
+     "description": "Gate / inspection point"
+    },
+    {
+     "name": "crew",
+     "type": "number",
+     "description": "Operators on the operation",
+     "synonyms": [
+      "operators",
+      "crewsize"
+     ],
+     "min": 0
+    },
+    {
+     "name": "setup_hrs",
+     "type": "number",
+     "description": "Setup hours",
+     "synonyms": [
+      "setup"
+     ],
+     "min": 0
+    },
+    {
+     "name": "setup_basis",
+     "type": "text",
+     "description": "per lot / per unit / once",
+     "allowed": [
+      "per lot",
+      "per unit",
+      "once"
+     ]
+    },
+    {
+     "name": "run_hrs_per_unit",
+     "type": "number",
+     "description": "Run hours per unit",
+     "synonyms": [
+      "run",
+      "runhours"
+     ],
+     "min": 0
+    },
+    {
+     "name": "labor_hrs",
+     "type": "number",
+     "description": "Labour hours per unit (run x crew)",
+     "synonyms": [
+      "laborhours",
+      "labourhours"
+     ],
+     "min": 0
+    },
+    {
+     "name": "machine_hrs",
+     "type": "number",
+     "description": "Machine hours per unit",
+     "synonyms": [
+      "machinehours"
+     ],
+     "min": 0
+    },
+    {
+     "name": "description",
+     "type": "text",
+     "description": "Description",
+     "synonyms": [
+      "desc",
+      "itemdescription",
+      "nomenclature",
+      "text"
+     ]
+    },
+    {
+     "name": "internal_only",
+     "type": "text",
+     "description": "Internal only (not shown to the customer)",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "material_line",
+   "label": "Material line",
+   "domain": "sell",
+   "description": "Material line",
+   "key": [
+    "bid_version_id",
+    "line_number"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "line_number",
+     "type": "text",
+     "description": "Line / CLIN number",
+     "synonyms": [
+      "line",
+      "lineno"
+     ],
+     "required": true
+    },
+    {
+     "name": "part_number",
+     "type": "text",
+     "description": "Part number",
+     "synonyms": [
+      "partno",
+      "pn",
+      "partnumber",
+      "item",
+      "itemno",
+      "material"
+     ],
+     "required": true
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "description": "Quantity",
+     "synonyms": [
+      "qty",
+      "quantity",
+      "orderqty",
+      "requiredqty"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "ui",
+     "type": "text",
+     "description": "Unit of issue",
+     "synonyms": [
+      "unitofissue"
+     ]
+    },
+    {
+     "name": "usage_factor_pct",
+     "type": "number",
+     "description": "Usage factor, percent",
+     "synonyms": [
+      "uf",
+      "usagefactor"
+     ],
+     "min": 0
+    },
+    {
+     "name": "unit_cost",
+     "type": "number",
+     "description": "Cost per unit",
+     "synonyms": [
+      "unitcost",
+      "cost"
+     ],
+     "min": 0
+    },
+    {
+     "name": "material_source",
+     "type": "text",
+     "description": "stock / receipt / purchase / supplier quote",
+     "synonyms": [
+      "source"
+     ],
+     "allowed": [
+      "stock",
+      "receipt",
+      "purchase",
+      "supplier quote"
+     ]
+    },
+    {
+     "name": "availability_date",
+     "type": "date",
+     "description": "Available on",
+     "synonyms": [
+      "available"
+     ]
+    },
+    {
+     "name": "substitute_proposed",
+     "type": "text",
+     "description": "Proposed substitute part"
+    },
+    {
+     "name": "substitute_decision",
+     "type": "text",
+     "description": "Customer decision on the substitute",
+     "allowed": [
+      "pending",
+      "accepted",
+      "rejected"
+     ]
+    },
+    {
+     "name": "substitute_decided_at",
+     "type": "date",
+     "description": "Customer decided at"
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "cost_element",
+   "label": "Cost element",
+   "domain": "sell",
+   "description": "Every cost traceable to its source",
+   "key": [
+    "cost_element_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "cost_element_id",
+     "type": "text",
+     "description": "Cost element identifier",
+     "required": true
+    },
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "category",
+     "type": "text",
+     "description": "Cost category",
+     "synonyms": [
+      "costcategory"
+     ],
+     "required": true,
+     "allowed": [
+      "raw material",
+      "sub-component",
+      "purchased part",
+      "consumable",
+      "direct labor",
+      "indirect labor",
+      "machining/forming",
+      "heat treat/finish",
+      "tooling & fixtures",
+      "machine depreciation",
+      "subcontract",
+      "other"
+     ]
+    },
+    {
+     "name": "recurring",
+     "type": "text",
+     "description": "recurring / non-recurring",
+     "allowed": [
+      "recurring",
+      "non-recurring"
+     ]
+    },
+    {
+     "name": "basis",
+     "type": "text",
+     "description": "hours x rate / qty x unit cost / quote",
+     "allowed": [
+      "hours x rate",
+      "qty x unit cost",
+      "quote"
+     ]
+    },
+    {
+     "name": "amount",
+     "type": "number",
+     "description": "Amount",
+     "synonyms": [
+      "cost",
+      "value"
+     ],
+     "required": true
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "rate_ref",
+     "type": "text",
+     "description": "Rate version used"
+    },
+    {
+     "name": "lineage_ref",
+     "type": "text",
+     "description": "Source of the cost (supplier bid line, material item, rate)",
+     "synonyms": [
+      "source"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "price_line",
+   "label": "Price line",
+   "domain": "sell",
+   "description": "Price line",
+   "key": [
+    "bid_version_id",
+    "tender_line_id",
+    "quantity_break"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "tender_line_id",
+     "type": "text",
+     "description": "Tender line",
+     "synonyms": [
+      "line"
+     ],
+     "required": true
+    },
+    {
+     "name": "quantity_break",
+     "type": "number",
+     "description": "Quantity break",
+     "synonyms": [
+      "qtybreak",
+      "breakqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "first_unit_price",
+     "type": "number",
+     "description": "First unit price"
+    },
+    {
+     "name": "additional_unit_price",
+     "type": "number",
+     "description": "Additional unit price"
+    },
+    {
+     "name": "total_price",
+     "type": "number",
+     "description": "Total price",
+     "synonyms": [
+      "total",
+      "totalprice",
+      "extendedprice"
+     ]
+    },
+    {
+     "name": "margin_pct",
+     "type": "number",
+     "description": "Margin, percent",
+     "synonyms": [
+      "margin"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "approval",
+   "label": "Approval",
+   "domain": "sell",
+   "description": "Approval",
+   "key": [
+    "approval_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "approval_id",
+     "type": "text",
+     "description": "Approval identifier",
+     "required": true
+    },
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "gate",
+     "type": "text",
+     "description": "bid-no-bid / review / pricing / final",
+     "synonyms": [
+      "approvalgate"
+     ],
+     "required": true,
+     "allowed": [
+      "bid-no-bid",
+      "review",
+      "pricing",
+      "final"
+     ]
+    },
+    {
+     "name": "approver",
+     "type": "text",
+     "description": "Approver",
+     "synonyms": [
+      "approvedby"
+     ],
+     "required": true
+    },
+    {
+     "name": "decision",
+     "type": "text",
+     "description": "approved / returned / rejected",
+     "required": true,
+     "allowed": [
+      "approved",
+      "returned",
+      "rejected"
+     ]
+    },
+    {
+     "name": "comments",
+     "type": "text",
+     "description": "Comments",
+     "synonyms": [
+      "comment",
+      "notes"
+     ]
+    },
+    {
+     "name": "decided_at",
+     "type": "date",
+     "description": "Decided at",
+     "synonyms": [
+      "date"
+     ]
+    },
+    {
+     "name": "return_to_stage",
+     "type": "text",
+     "description": "Stage the version goes back to",
+     "allowed": [
+      "New",
+      "Review",
+      "Engineering",
+      "Production",
+      "Finance",
+      "Bid Approval",
+      "Submitted",
+      "No Bid",
+      "Closed",
+      "Won",
+      "Lost"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "answer",
+   "label": "Answer",
+   "domain": "sell",
+   "description": "Answer",
+   "key": [
+    "answer_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "answer_id",
+     "type": "text",
+     "description": "Answer identifier",
+     "required": true
+    },
+    {
+     "name": "requirement_id",
+     "type": "text",
+     "description": "Requirement",
+     "synonyms": [
+      "requirement"
+     ]
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "answer_text",
+     "type": "text",
+     "description": "Answer text",
+     "synonyms": [
+      "response",
+      "answer"
+     ],
+     "required": true
+    },
+    {
+     "name": "content_library_item_id",
+     "type": "text",
+     "description": "Library item used"
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "content_library_item",
+   "label": "Content library item",
+   "domain": "sell",
+   "description": "Content library item",
+   "key": [
+    "content_library_item_id",
+    "version"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "content_library_item_id",
+     "type": "text",
+     "description": "Library item identifier",
+     "required": true
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "description": "Title",
+     "synonyms": [
+      "name",
+      "subject"
+     ],
+     "required": true
+    },
+    {
+     "name": "body",
+     "type": "text",
+     "description": "Text",
+     "synonyms": [
+      "content",
+      "text"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    },
+    {
+     "name": "tags",
+     "type": "text",
+     "description": "Tags"
+    }
+   ],
+   "module": "sell"
+  },
+  {
+   "name": "bid_template",
+   "label": "Bid template",
+   "domain": "sell",
+   "description": "Bid template",
+   "key": [
+    "bid_template_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "bid_template_id",
+     "type": "text",
+     "description": "Template identifier",
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name",
+     "required": true
+    },
+    {
+     "name": "kind",
+     "type": "text",
+     "description": "Kind"
+    },
+    {
+     "name": "sections",
+     "type": "text",
+     "description": "Sections"
+    },
+    {
+     "name": "layout",
+     "type": "text",
+     "description": "Layout"
+    }
+   ],
+   "module": "sell"
+  },
+  {
+   "name": "submission",
+   "label": "Submission",
+   "domain": "sell",
+   "description": "Submission",
+   "key": [
+    "submission_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "submission_id",
+     "type": "text",
+     "description": "Submission identifier",
+     "required": true
+    },
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ],
+     "required": true
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "channel",
+     "type": "text",
+     "description": "portal / email / manual",
+     "allowed": [
+      "portal",
+      "email",
+      "manual"
+     ]
+    },
+    {
+     "name": "submitted_by",
+     "type": "text",
+     "description": "Submitted by"
+    },
+    {
+     "name": "submitted_at",
+     "type": "date",
+     "description": "Submitted at"
+    },
+    {
+     "name": "receipt_reference",
+     "type": "text",
+     "description": "Receipt / portal reference",
+     "synonyms": [
+      "receipt",
+      "reference"
+     ]
+    },
+    {
+     "name": "status",
+     "type": "text",
+     "description": "pending / confirmed / failed",
+     "synonyms": [
+      "rfqstatus"
+     ],
+     "allowed": [
+      "pending",
+      "confirmed",
+      "failed"
+     ]
+    },
+    {
+     "name": "idempotency_key",
+     "type": "text",
+     "description": "Idempotency key (one submission per version)"
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "clarification",
+   "label": "Clarification",
+   "domain": "sell",
+   "description": "Clarification",
+   "key": [
+    "clarification_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "clarification_id",
+     "type": "text",
+     "description": "Clarification identifier",
+     "required": true
+    },
+    {
+     "name": "tender_id",
+     "type": "text",
+     "description": "Tender",
+     "synonyms": [
+      "tender",
+      "rfq"
+     ]
+    },
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "direction",
+     "type": "text",
+     "description": "asked / received",
+     "required": true,
+     "allowed": [
+      "asked",
+      "received"
+     ]
+    },
+    {
+     "name": "question",
+     "type": "text",
+     "description": "Question",
+     "required": true
+    },
+    {
+     "name": "answer_text",
+     "type": "text",
+     "description": "Answer text",
+     "synonyms": [
+      "response",
+      "answer"
+     ]
+    },
+    {
+     "name": "affects",
+     "type": "text",
+     "description": "Requirements affected"
+    },
+    {
+     "name": "asked_at",
+     "type": "date",
+     "description": "Asked / received at",
+     "synonyms": [
+      "date"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "competitor",
+   "label": "Competitor",
+   "domain": "sell",
+   "description": "Competitor",
+   "key": [
+    "competitor_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "competitor_id",
+     "type": "text",
+     "description": "Competitor identifier",
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name",
+     "required": true
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "description": "Notes",
+     "synonyms": [
+      "remarks",
+      "comments"
+     ]
+    }
+   ],
+   "module": "sell"
+  },
+  {
+   "name": "outcome",
+   "label": "Outcome",
+   "domain": "sell",
+   "description": "Outcome",
+   "key": [
+    "opportunity_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "opportunity_id",
+     "type": "text",
+     "description": "Opportunity this belongs to (need-to-know scope)",
+     "synonyms": [
+      "opportunity",
+      "oppid",
+      "opportunityno"
+     ],
+     "required": true
+    },
+    {
+     "name": "result",
+     "type": "text",
+     "description": "won / lost / no award / cancelled",
+     "synonyms": [
+      "outcome"
+     ],
+     "required": true,
+     "allowed": [
+      "won",
+      "lost",
+      "no award",
+      "cancelled"
+     ]
+    },
+    {
+     "name": "reason",
+     "type": "text",
+     "description": "Reason",
+     "synonyms": [
+      "why",
+      "rationale"
+     ]
+    },
+    {
+     "name": "winning_price",
+     "type": "number",
+     "description": "Winning price, if known"
+    },
+    {
+     "name": "winner",
+     "type": "text",
+     "description": "Winner, if known"
+    },
+    {
+     "name": "lessons",
+     "type": "text",
+     "description": "Lessons learned",
+     "synonyms": [
+      "lessonslearned"
+     ]
+    }
+   ],
+   "module": "sell",
+   "scope_field": {
+    "opportunity_id": "opportunity_id"
+   }
+  },
+  {
+   "name": "past_performance",
+   "label": "Past performance",
+   "domain": "sell",
+   "description": "Past performance",
+   "key": [
+    "past_performance_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "past_performance_id",
+     "type": "text",
+     "description": "Identifier",
+     "required": true
+    },
+    {
+     "name": "customer_id",
+     "type": "text",
+     "description": "Customer organisation",
+     "synonyms": [
+      "customer"
+     ]
+    },
+    {
+     "name": "contract_number",
+     "type": "text",
+     "description": "Contract number",
+     "synonyms": [
+      "contract",
+      "contractno"
+     ]
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "description": "Title",
+     "synonyms": [
+      "name",
+      "subject"
+     ]
+    },
+    {
+     "name": "period_end",
+     "type": "date",
+     "description": "Period of performance end"
+    },
+    {
+     "name": "rating",
+     "type": "text",
+     "description": "Rating"
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "description": "Notes",
+     "synonyms": [
+      "remarks",
+      "comments"
+     ]
+    }
+   ],
+   "module": "sell"
+  },
+  {
+   "name": "sourcing_event",
+   "label": "Sourcing event",
+   "domain": "buy",
+   "description": "Sourcing event",
+   "key": [
+    "sourcing_event_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "kind",
+     "type": "text",
+     "description": "RFQ / RFP / tender",
+     "synonyms": [
+      "eventtype",
+      "type"
+     ],
+     "allowed": [
+      "RFQ",
+      "RFP",
+      "tender"
+     ]
+    },
+    {
+     "name": "title",
+     "type": "text",
+     "description": "Title",
+     "synonyms": [
+      "name",
+      "subject"
+     ],
+     "required": true
+    },
+    {
+     "name": "owner",
+     "type": "text",
+     "description": "Event owner",
+     "synonyms": [
+      "buyer"
+     ]
+    },
+    {
+     "name": "opens_at",
+     "type": "date",
+     "description": "Opens for responses at"
+    },
+    {
+     "name": "opening_at",
+     "type": "date",
+     "description": "Sealed opening date and time",
+     "synonyms": [
+      "opening",
+      "bidopening"
+     ],
+     "required": true
+    },
+    {
+     "name": "closes_at",
+     "type": "date",
+     "description": "Closes for responses at",
+     "synonyms": [
+      "closing",
+      "deadline"
+     ]
+    },
+    {
+     "name": "state",
+     "type": "text",
+     "description": "draft / published / closed / opened / evaluating / awarded",
+     "synonyms": [
+      "status"
+     ],
+     "allowed": [
+      "draft",
+      "published",
+      "closed",
+      "opened",
+      "evaluating",
+      "awarded"
+     ]
+    },
+    {
+     "name": "bid_version_id",
+     "type": "text",
+     "description": "Bid version (revision)",
+     "synonyms": [
+      "bidversion",
+      "revisionid"
+     ]
+    },
+    {
+     "name": "sealed",
+     "type": "text",
+     "description": "Sealed bids (yes by default)",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "two_person_opening",
+     "type": "text",
+     "description": "Opening needs two people",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "base_currency",
+     "type": "text",
+     "description": "Base currency (ISO 4217)",
+     "synonyms": [
+      "basecurrency"
+     ]
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "event_line",
+   "label": "Event line",
+   "domain": "buy",
+   "description": "Event line",
+   "key": [
+    "sourcing_event_id",
+    "event_line_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "event_line_id",
+     "type": "text",
+     "description": "Event line identifier",
+     "synonyms": [
+      "line",
+      "lineno",
+      "item"
+     ],
+     "required": true
+    },
+    {
+     "name": "item",
+     "type": "text",
+     "description": "Item or service",
+     "synonyms": [
+      "service",
+      "itemdescription"
+     ],
+     "required": true
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "description": "Quantity",
+     "synonyms": [
+      "qty",
+      "quantity",
+      "orderqty",
+      "requiredqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "uom",
+     "type": "text",
+     "description": "Unit of measure",
+     "synonyms": [
+      "unit",
+      "unitofmeasure",
+      "um"
+     ]
+    },
+    {
+     "name": "need_date",
+     "type": "date",
+     "description": "Needed by",
+     "synonyms": [
+      "needby",
+      "requireddate"
+     ]
+    },
+    {
+     "name": "spec_reference",
+     "type": "text",
+     "description": "Specification reference",
+     "synonyms": [
+      "spec"
+     ]
+    },
+    {
+     "name": "material_line_ref",
+     "type": "text",
+     "description": "Linked material line of our bid"
+    },
+    {
+     "name": "process_plan_line_ref",
+     "type": "text",
+     "description": "Linked subcontract operation of our bid"
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "invited_supplier",
+   "label": "Invited supplier",
+   "domain": "buy",
+   "description": "Invited supplier",
+   "key": [
+    "sourcing_event_id",
+    "organisation_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "organisation_id",
+     "type": "text",
+     "description": "Supplier organisation",
+     "synonyms": [
+      "supplierid",
+      "supplier",
+      "vendor"
+     ],
+     "required": true
+    },
+    {
+     "name": "invited_at",
+     "type": "date",
+     "description": "Invited at"
+    },
+    {
+     "name": "acknowledged",
+     "type": "text",
+     "description": "Acknowledged",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    },
+    {
+     "name": "declined",
+     "type": "text",
+     "description": "Declined",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "supplier_bid",
+   "label": "Supplier bid",
+   "domain": "buy",
+   "description": "A supplier's response: who and when are visible; prices are in the sealed lines",
+   "key": [
+    "supplier_bid_id",
+    "version"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "supplier_bid_id",
+     "type": "text",
+     "description": "Supplier bid identifier",
+     "synonyms": [
+      "quoteid",
+      "quoteno",
+      "bidid"
+     ],
+     "required": true
+    },
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "supplier",
+     "type": "text",
+     "description": "Supplier name",
+     "synonyms": [
+      "vendor",
+      "suppliername",
+      "vendorname"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "received_at",
+     "type": "date",
+     "description": "Received at",
+     "synonyms": [
+      "received",
+      "submitted"
+     ]
+    },
+    {
+     "name": "sha256",
+     "type": "text",
+     "description": "Document hash",
+     "synonyms": [
+      "hash"
+     ]
+    },
+    {
+     "name": "mapping_profile",
+     "type": "text",
+     "description": "Mapping profile used"
+    },
+    {
+     "name": "state",
+     "type": "text",
+     "description": "received / withdrawn / superseded",
+     "synonyms": [
+      "status"
+     ],
+     "allowed": [
+      "received",
+      "withdrawn",
+      "superseded"
+     ]
+    },
+    {
+     "name": "late",
+     "type": "text",
+     "description": "Received after the closing time",
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "supplier_bid_line",
+   "label": "Supplier bid line",
+   "domain": "buy",
+   "description": "Price, lead time and terms are sealed until the event's opening",
+   "key": [
+    "supplier_bid_id",
+    "event_line_id",
+    "version"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "supplier_bid_id",
+     "type": "text",
+     "description": "Supplier bid identifier",
+     "synonyms": [
+      "quoteid",
+      "quoteno",
+      "bidid"
+     ],
+     "required": true
+    },
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "event_line_id",
+     "type": "text",
+     "description": "Event line identifier",
+     "synonyms": [
+      "line",
+      "lineno",
+      "item",
+      "itemno"
+     ],
+     "required": true
+    },
+    {
+     "name": "supplier",
+     "type": "text",
+     "description": "Supplier name",
+     "synonyms": [
+      "vendor",
+      "suppliername",
+      "vendorname"
+     ],
+     "required": true
+    },
+    {
+     "name": "version",
+     "type": "number",
+     "description": "Version number; a change writes a new version",
+     "synonyms": [
+      "ver",
+      "rev",
+      "versionno"
+     ],
+     "min": 1
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "description": "Quantity",
+     "synonyms": [
+      "qty",
+      "quantity",
+      "orderqty",
+      "requiredqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "uom",
+     "type": "text",
+     "description": "Unit of measure",
+     "synonyms": [
+      "unit",
+      "unitofmeasure",
+      "um"
+     ]
+    },
+    {
+     "name": "unit_price",
+     "type": "number",
+     "description": "Unit price in the bid currency",
+     "synonyms": [
+      "price",
+      "unitprice",
+      "rate",
+      "unitcost"
+     ],
+     "required": true,
+     "min": 0
+    },
+    {
+     "name": "unit_price_original",
+     "type": "text",
+     "description": "Unit price as written by the supplier",
+     "synonyms": [
+      "originalprice"
+     ]
+    },
+    {
+     "name": "currency",
+     "type": "text",
+     "description": "Currency (ISO 4217)",
+     "synonyms": [
+      "curr",
+      "ccy",
+      "currencycode"
+     ]
+    },
+    {
+     "name": "converted_price",
+     "type": "number",
+     "description": "Unit price in the base currency",
+     "synonyms": [
+      "basecurrencyprice"
+     ],
+     "min": 0
+    },
+    {
+     "name": "fx_rate_ref",
+     "type": "text",
+     "description": "FX rate used (source and date)"
+    },
+    {
+     "name": "lead_time_days",
+     "type": "number",
+     "description": "Lead time in days",
+     "synonyms": [
+      "leadtime",
+      "leadtimedays",
+      "delivery",
+      "deliverydays"
+     ],
+     "min": 0
+    },
+    {
+     "name": "moq",
+     "type": "number",
+     "description": "Minimum order quantity",
+     "synonyms": [
+      "minorder",
+      "minimumorder",
+      "minqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "validity_until",
+     "type": "date",
+     "description": "Quote valid until",
+     "synonyms": [
+      "validuntil",
+      "validity",
+      "expiry",
+      "quotevalidity"
+     ]
+    },
+    {
+     "name": "incoterm",
+     "type": "text",
+     "description": "Incoterm",
+     "synonyms": [
+      "incoterms",
+      "terms",
+      "deliveryterms"
+     ]
+    },
+    {
+     "name": "incoterm_place",
+     "type": "text",
+     "description": "Incoterm named place"
+    },
+    {
+     "name": "uom_normalised",
+     "type": "text",
+     "description": "Normalised unit"
+    },
+    {
+     "name": "uom_factor",
+     "type": "number",
+     "description": "Factor to the normalised unit"
+    },
+    {
+     "name": "notes",
+     "type": "text",
+     "description": "Notes",
+     "synonyms": [
+      "remarks",
+      "comments"
+     ]
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   },
+   "sealed": {
+    "by": "sourcing_event_id",
+    "fields": [
+     "unit_price",
+     "unit_price_original",
+     "currency",
+     "converted_price",
+     "fx_rate_ref",
+     "lead_time_days",
+     "moq",
+     "validity_until",
+     "incoterm",
+     "incoterm_place",
+     "uom_factor",
+     "notes"
+    ]
+   }
+  },
+  {
+   "name": "evaluation_criterion",
+   "label": "Evaluation criterion",
+   "domain": "buy",
+   "description": "Evaluation criterion",
+   "key": [
+    "sourcing_event_id",
+    "criterion_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "criterion_id",
+     "type": "text",
+     "description": "Criterion identifier",
+     "required": true
+    },
+    {
+     "name": "name",
+     "type": "text",
+     "description": "Name",
+     "required": true
+    },
+    {
+     "name": "weight",
+     "type": "number",
+     "description": "Weight",
+     "synonyms": [
+      "weighting"
+     ],
+     "min": 0
+    },
+    {
+     "name": "scale",
+     "type": "text",
+     "description": "Scale"
+    },
+    {
+     "name": "mandatory",
+     "type": "text",
+     "description": "shall / must",
+     "synonyms": [
+      "shall",
+      "must"
+     ],
+     "allowed": [
+      "yes",
+      "no"
+     ]
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "score",
+   "label": "Score",
+   "domain": "buy",
+   "description": "Score",
+   "key": [
+    "sourcing_event_id",
+    "criterion_id",
+    "supplier_bid_id",
+    "evaluator"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "criterion_id",
+     "type": "text",
+     "description": "Criterion identifier",
+     "required": true
+    },
+    {
+     "name": "supplier_bid_id",
+     "type": "text",
+     "description": "Supplier bid identifier",
+     "synonyms": [
+      "quoteid",
+      "bidid"
+     ],
+     "required": true
+    },
+    {
+     "name": "evaluator",
+     "type": "text",
+     "description": "Evaluator",
+     "required": true
+    },
+    {
+     "name": "score_value",
+     "type": "number",
+     "description": "Score",
+     "synonyms": [
+      "score",
+      "points"
+     ],
+     "required": true
+    },
+    {
+     "name": "rationale",
+     "type": "text",
+     "description": "Rationale"
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "coi_declaration",
+   "label": "Conflict-of-interest declaration",
+   "domain": "buy",
+   "description": "Conflict-of-interest declaration",
+   "key": [
+    "sourcing_event_id",
+    "evaluator"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "evaluator",
+     "type": "text",
+     "description": "Evaluator",
+     "required": true
+    },
+    {
+     "name": "declared_at",
+     "type": "date",
+     "description": "Declared at",
+     "required": true
+    },
+    {
+     "name": "conflicts",
+     "type": "text",
+     "description": "none / described conflict",
+     "required": true
+    },
+    {
+     "name": "accepted_by",
+     "type": "text",
+     "description": "Accepted by"
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  },
+  {
+   "name": "award",
+   "label": "Award",
+   "domain": "buy",
+   "description": "Award",
+   "key": [
+    "award_id"
+   ],
+   "key_mode": "snapshot",
+   "fields": [
+    {
+     "name": "award_id",
+     "type": "text",
+     "description": "Award identifier",
+     "required": true
+    },
+    {
+     "name": "sourcing_event_id",
+     "type": "text",
+     "description": "Sourcing event this belongs to (need-to-know scope)",
+     "synonyms": [
+      "sourcingevent",
+      "eventid",
+      "event",
+      "rfqid"
+     ],
+     "required": true
+    },
+    {
+     "name": "event_line_id",
+     "type": "text",
+     "description": "Event line identifier",
+     "synonyms": [
+      "line"
+     ]
+    },
+    {
+     "name": "supplier_bid_line_ref",
+     "type": "text",
+     "description": "Awarded supplier bid line"
+    },
+    {
+     "name": "quantity",
+     "type": "number",
+     "description": "Quantity",
+     "synonyms": [
+      "qty",
+      "quantity",
+      "orderqty",
+      "requiredqty"
+     ],
+     "min": 0
+    },
+    {
+     "name": "approved_by",
+     "type": "text",
+     "description": "Approved by",
+     "synonyms": [
+      "approver"
+     ]
+    },
+    {
+     "name": "awarded_at",
+     "type": "date",
+     "description": "Awarded at"
+    },
+    {
+     "name": "rationale",
+     "type": "text",
+     "description": "Rationale"
+    }
+   ],
+   "module": "buy",
+   "scope_field": {
+    "sourcing_event_id": "sourcing_event_id"
+   }
+  }
+ ],
+ "ai": {
+  "external_allowed": [
+   "Public",
+   "Internal"
+  ]
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "id": "commercial",
+ "name": "Commercial",
+ "description": "Commercial RFQs and RFPs: commercial names for the same model, VAT numbers, evaluation basis.",
+ "requires": [
+  "pioneer_core"
+ ],
+ "entities": [],
+ "extends": [
+  {
+   "name": "organisation",
+   "fields": [
+    {
+     "name": "vat_number",
+     "type": "text",
+     "description": "VAT / sales-tax number",
+     "synonyms": [
+      "vat",
+      "vatno",
+      "taxnumber"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tender",
+   "fields": [
+    {
+     "name": "evaluation_basis",
+     "type": "text",
+     "description": "How the customer will evaluate (lowest price, best value ...)",
+     "synonyms": [
+      "evaluation",
+      "awardcriteria"
+     ]
+    },
+    {
+     "name": "payment_terms",
+     "type": "text",
+     "description": "Payment terms",
+     "synonyms": [
+      "terms",
+      "paymentterms"
+     ]
+    }
+   ]
+  }
+ ],
+ "labels": {
+  "entities": {
+   "tender": "RFP / RFQ",
+   "tender_line": "Line item",
+   "opportunity": "Opportunity",
+   "sourcing_event": "Sourcing event",
+   "requirement": "Requirement"
+  },
+  "fields": {
+   "tender.rfq_number": "RFP / RFQ reference",
+   "tender.revision": "Revision",
+   "tender_line.line_number": "Line"
+  }
+ },
+ "governance": {
+  "domains": {
+   "sell": {
+    "owner": "Sales Director",
+    "steward": "Proposal Data Steward",
+    "sensitivity": "Commercially confidential"
+   }
+  },
+  "products": {
+   "sell_pipeline": {
+    "name": "RFPs & Requirements",
+    "description": "RFPs, RFQs, line items and requirements."
+   }
+  }
+ }
+}

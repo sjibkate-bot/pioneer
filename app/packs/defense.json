@@ -1,0 +1,233 @@
+{
+ "id": "defense",
+ "name": "Defense and government",
+ "description": "Government and defense bidding: NSN / NIIN / CAGE, FAR / DFARS clauses, ITAR and export control, government retention rules.",
+ "requires": [
+  "pioneer_core"
+ ],
+ "entities": [],
+ "extends": [
+  {
+   "name": "organisation",
+   "fields": [
+    {
+     "name": "cage_code",
+     "type": "text",
+     "description": "CAGE code",
+     "synonyms": [
+      "cage",
+      "cagecode"
+     ]
+    },
+    {
+     "name": "uei",
+     "type": "text",
+     "description": "Unique Entity ID (SAM.gov) / DUNS",
+     "synonyms": [
+      "duns",
+      "dunsuei",
+      "samuei"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tender",
+   "fields": [
+    {
+     "name": "solicitation_form",
+     "type": "text",
+     "description": "Solicitation form (e.g. SF 18, SF 1449, DD 1155)",
+     "synonyms": [
+      "form"
+     ]
+    },
+    {
+     "name": "set_aside",
+     "type": "text",
+     "description": "Set-aside",
+     "synonyms": [
+      "setaside"
+     ]
+    },
+    {
+     "name": "dpas_rating",
+     "type": "text",
+     "description": "DPAS priority rating (DO / DX)",
+     "synonyms": [
+      "dpas",
+      "priorityrating"
+     ]
+    },
+    {
+     "name": "far_clauses",
+     "type": "text",
+     "description": "FAR clauses incorporated",
+     "synonyms": [
+      "far"
+     ]
+    },
+    {
+     "name": "dfars_clauses",
+     "type": "text",
+     "description": "DFARS clauses incorporated",
+     "synonyms": [
+      "dfars"
+     ]
+    },
+    {
+     "name": "export_controlled",
+     "type": "text",
+     "description": "Technical data is ITAR / export-controlled",
+     "allowed": [
+      "yes",
+      "no"
+     ],
+     "synonyms": [
+      "itar",
+      "exportcontrol"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tender_line",
+   "fields": [
+    {
+     "name": "nsn",
+     "type": "text",
+     "description": "National Stock Number",
+     "synonyms": [
+      "nsn",
+      "stocknumber"
+     ]
+    },
+    {
+     "name": "niin",
+     "type": "text",
+     "description": "National Item Identification Number",
+     "synonyms": [
+      "niin"
+     ]
+    },
+    {
+     "name": "fsc",
+     "type": "text",
+     "description": "Federal Supply Class",
+     "synonyms": [
+      "fsc"
+     ]
+    },
+    {
+     "name": "cage_code",
+     "type": "text",
+     "description": "CAGE code",
+     "synonyms": [
+      "cage",
+      "cagecode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "material_item",
+   "fields": [
+    {
+     "name": "nsn",
+     "type": "text",
+     "description": "National Stock Number",
+     "synonyms": [
+      "nsn",
+      "stocknumber"
+     ]
+    },
+    {
+     "name": "niin",
+     "type": "text",
+     "description": "National Item Identification Number",
+     "synonyms": [
+      "niin"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "material_line",
+   "fields": [
+    {
+     "name": "nsn",
+     "type": "text",
+     "description": "National Stock Number",
+     "synonyms": [
+      "nsn",
+      "stocknumber"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "requirement",
+   "fields": [
+    {
+     "name": "clause_ref",
+     "type": "text",
+     "description": "FAR / DFARS / MIL-STD reference",
+     "synonyms": [
+      "clause",
+      "far",
+      "dfars"
+     ]
+    }
+   ]
+  }
+ ],
+ "labels": {
+  "entities": {
+   "tender": "Solicitation (RFQ)",
+   "tender_line": "CLIN / line item",
+   "opportunity": "Solicitation",
+   "organisation": "Organisation / agency"
+  },
+  "fields": {
+   "tender.rfq_number": "Solicitation number",
+   "tender.revision": "Amendment",
+   "tender_line.line_number": "CLIN",
+   "tender.fob": "FOB",
+   "material_item.ui": "Unit of issue (UI)"
+  }
+ },
+ "retention": [
+  {
+   "id": "far_4_703",
+   "name": "FAR 4.703: 3 years after final payment",
+   "years_after": 3,
+   "from": "final payment"
+  }
+ ],
+ "governance": {
+  "domains": {
+   "sell": {
+    "owner": "Contracts Manager",
+    "steward": "Bid Data Steward",
+    "sensitivity": "CUI"
+   },
+   "buy": {
+    "owner": "Procurement Manager",
+    "steward": "Sourcing Data Steward",
+    "sensitivity": "Commercially confidential"
+   }
+  },
+  "products": {
+   "sell_pipeline": {
+    "name": "Solicitations & Requirements",
+    "description": "Solicitations, CLINs, technical data packages and requirements."
+   }
+  }
+ },
+ "ai": {
+  "external_allowed": [
+   "Public",
+   "Internal"
+  ]
+ }
+}
