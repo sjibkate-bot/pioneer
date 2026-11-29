@@ -1,7 +1,7 @@
-# Maestro-SC on one Google Cloud VM: MongoDB, the app, and Caddy for HTTPS.
+# Pioneer on one Google Cloud VM: MongoDB, the app, and Caddy for HTTPS.
 # Start it with start.sh, which reads the secrets from Secret Manager; settings are in .env
 # next to this file. See docs/DEPLOY_GCP.md.
-name: maestro
+name: pioneer
 services:
   mongo:
     image: mongo:7
@@ -17,19 +17,23 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_ENABLED: ${AI_ENABLED:-true}
       AI_MODEL: ${AI_MODEL:-claude-opus-5-5}
-      RISK_FEEDS_ENABLED: ${RISK_FEEDS_ENABLED:-true}
+      MONGO_DB: pioneer
+      STORAGE_BACKEND: gcs
+      GCS_BUCKET: ${GCS_BUCKET:?set GCS_BUCKET in deploy/gcp/.env}
+      GCS_BUCKET_RESTRICTED: ${GCS_BUCKET_RESTRICTED:?set GCS_BUCKET_RESTRICTED in deploy/gcp/.env}
+      AUDIT_ANCHOR_ENABLED: "true"
       AUTH_ENABLED: "true"
-      MAESTRO_ADMIN_USER: ${MAESTRO_ADMIN_USER:-admin}
-      MAESTRO_ADMIN_PASSWORD: ${MAESTRO_ADMIN_PASSWORD:-}
+      PIONEER_ADMIN_USER: ${PIONEER_ADMIN_USER:-admin}
+      PIONEER_ADMIN_PASSWORD: ${PIONEER_ADMIN_PASSWORD:-}
       COOKIE_SECURE: "true"
-      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}          # from Secret Manager (maestro-alert-webhook), optional
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}          # from Secret Manager (pioneer-alert-webhook), optional
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
-      SMTP_PASSWORD: ${SMTP_PASSWORD:-}                  # from Secret Manager (maestro-smtp-password), optional
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}                  # from Secret Manager (pioneer-smtp-password), optional
       ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
       ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
-      MAESTRO_PUBLIC_URL: https://${MAESTRO_HOST}
+      PIONEER_PUBLIC_URL: https://${PIONEER_HOST}
     depends_on: [mongo]
     # no published port: only Caddy can reach the app
 
@@ -38,7 +42,7 @@ services:
     restart: unless-stopped
     ports: ["80:80", "443:443"]
     environment:
-      MAESTRO_HOST: ${MAESTRO_HOST:?set MAESTRO_HOST in deploy/gcp/.env}
+      PIONEER_HOST: ${PIONEER_HOST:?set PIONEER_HOST in deploy/gcp/.env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

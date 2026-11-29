@@ -1,5 +1,5 @@
-# HTTPS for Maestro-SC. Caddy gets and renews a Let's Encrypt certificate for MAESTRO_HOST.
-{$MAESTRO_HOST} {
+# HTTPS for Pioneer. Caddy gets and renews a Let's Encrypt certificate for PIONEER_HOST.
+{$PIONEER_HOST} {
 	encode zstd gzip
 	reverse_proxy app:8000
 	header {
