@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+build/
+dist/
+
+# Secrets: never commit environment files
+.env
+*.env
+.env.*
+!*.env.example
+!.env.example
+
+# Local storage and data
+storage/
+data/
+local_storage/
+.pioneer_storage/
+uploads/
+*.sqlite
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
