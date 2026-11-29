@@ -1,0 +1,7 @@
+.git
+.pytest_cache
+**/__pycache__
+.pioneer_storage
+.env
+*.env
+!*.env.example
