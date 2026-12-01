@@ -70,6 +70,23 @@ async def require_sign_in(request: Request, call_next):
         auth.CURRENT_USER.reset(token)
 
 
+@app.middleware("http")
+async def no_stale_pages(request: Request, call_next):
+    """Pages and scripts must always be checked with the server: a browser that once opened
+    another app on the same address (e.g. Maestro-SC on localhost:8000) must not show its pages."""
+    resp = await call_next(request)
+    if not request.url.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
+
+# Maestro-SC addresses a browser may still have open or bookmarked: go to Pioneer's home page.
+@app.get("/maestro", include_in_schema=False)
+@app.get("/supply", include_in_schema=False)
+def old_maestro_page():
+    return RedirectResponse("/")
+
+
 @app.exception_handler(PermissionError)
 async def _forbidden(_request: Request, e: PermissionError):
     return JSONResponse({"detail": str(e) or "Not allowed"}, status_code=403)

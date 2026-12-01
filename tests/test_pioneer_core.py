@@ -112,3 +112,14 @@ def test_demo_data_loads_through_the_pipeline_with_fictional_names_only():
     # every sealed event's prices are redacted through the API
     rows = c.get("/api/entities/supplier_bid_line/records", params={"page_size": 100}).json()["rows"]
     assert rows and all(r["unit_price"] is None for r in rows)
+
+
+def test_pages_are_never_served_stale_and_old_maestro_addresses_redirect():
+    for p in ("/", "/governance", "/login", "/static/studio.js"):
+        r = c.get(p)
+        assert r.status_code == 200 and "no-cache" in r.headers["cache-control"], p
+        assert "MAESTRO-SC" not in r.text and "Maestro modules" not in r.text, p
+    for p in ("/maestro", "/supply"):
+        r = c.get(p, follow_redirects=False)
+        assert r.status_code in (302, 307) and r.headers["location"] == "/"
+    assert "cache-control" not in c.get("/api/health").headers
