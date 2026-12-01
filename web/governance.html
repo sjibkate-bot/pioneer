@@ -69,12 +69,28 @@ tr.click { cursor:pointer } tr.click:hover td { background:var(--soft) }
 .lineage { display:flex; flex-direction:column; gap:0; margin:8px 0 } .step { border-left:2px solid var(--line); padding:4px 0 10px 14px; position:relative } .step:before { content:""; position:absolute; left:-6px; top:8px; width:10px; height:10px; border-radius:50%; background:var(--c, var(--accent)) }
 .step b { font-size:12px; letter-spacing:.08em; text-transform:uppercase; font-family:var(--mono) } pre.row { background:var(--soft); padding:8px; font-size:11.5px; overflow:auto; max-height:220px; margin:4px 0 0 }
 .tip { position:fixed; pointer-events:none; background:#fff; border:1px solid var(--line); padding:6px 9px; font-size:12px; display:none; box-shadow:0 4px 12px rgba(0,0,0,.12) }
+/* Pioneer look (same as the main screens) */
+:root { --bg:#f4f6f8; --ink:#1b2430; --ink2:#4a5563; --muted:#7b8594; --line:#e3e7ec; --accent:#1f5fa8 }
+body { font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+header.top { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+header.top .logo { font-weight:600; font-size:19px; letter-spacing:.28em; color:var(--ink); text-decoration:none; font-family:inherit }
+header.top nav.mainnav { margin:0; display:flex; gap:6px; font-size:14px }
+header.top nav.mainnav a { color:var(--ink2); padding:7px 14px; border-radius:8px; line-height:1.2; text-align:center; text-decoration:none }
+header.top nav.mainnav a:hover { background:#f1f5fa } header.top nav.mainnav a.on { background:#e7f0fb; color:var(--accent); font-weight:600 }
+header.top .user { margin-left:auto; display:flex; gap:10px; align-items:center; font-size:13px } header.top .user a { color:var(--ink2) }
+header.top .user input { border:1px solid #cfd6de; border-radius:8px; padding:6px 10px }
+.gtitle { padding:26px 28px 4px } .gtitle h1 { margin:0 0 4px; font-size:32px; font-weight:400 } .gtitle p { margin:0; color:var(--ink2); font-size:15px }
+.kpis { border-radius:10px; overflow:hidden; box-shadow:0 1px 2px rgba(16,24,40,.06) }
+.card, .layer { border-radius:10px; box-shadow:0 1px 2px rgba(16,24,40,.06) }
+.tabs a.on { border-color:var(--accent) }
 </style>
 </head>
 <body>
-<header><b>PIONEER</b><span class="t">Data Governance</span>
-  <nav><a href="/">Home</a><a href="/#alerts" id="alertsTop">Alerts</a><a href="/#config">Configuration</a>
-    <span class="user"><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:180px"></span></nav></header>
+<header class="top"><a class="logo" href="/#bids">PIONEER</a>
+  <nav class="mainnav"><a href="/#bids">Bid<br>Management</a><a href="/#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="/#catalogue">Capability<br>Catalogue</a>
+    <a href="/#data">Data<br>Explorer</a><a href="/#config">Load<br>Data</a><a href="/governance" class="on">Data<br>Governance</a><a href="/#admin">Admin<br>Console</a></nav>
+  <span class="user"><a href="/#alerts" id="alertsTop">Alerts</a><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:170px"></span></header>
+<div class="gtitle"><h1>Data Governance</h1><p>Bronze → Silver → Gold: trust grades, quarantine, certification, lineage, the hash-chained audit and the AI call log.</p></div>
 <section class="kpis" id="kpis"></section>
 <nav class="tabs" id="tabs">
   <a href="/#config">Load data ↗</a><a href="#overview">Overview</a><a href="#plan">01 Plan &amp; govern</a><a href="#filter">02 Filter &amp; dedup</a>
@@ -370,9 +386,10 @@ addEventListener("hashchange", route); route();
 (async () => {
   const r = await fetch("/api/auth/me"); if (!r.ok) return; const me = await r.json();
   const mod = {"/governance": "governance", "/#config": "configuration", "#": "ai"};
-  document.querySelectorAll("nav a").forEach(a => { const m = mod[a.getAttribute("href")]; if (m && !(me.modules || []).includes(m)) a.remove(); });
+  const need = {"/#config": "configuration", "/#admin": "admin", "/#bids": "sell", "/#sourcing": "buy", ...mod};
+  document.querySelectorAll("header a").forEach(a => { const m = need[a.getAttribute("href")]; if (m && !(me.modules || []).includes(m)) a.remove(); });
   if (!me.username) return;
-  const nav = document.querySelector("nav");
+  const nav = document.querySelector("header .user");
   nav.insertAdjacentHTML("beforeend", `<a href="/#account" title="Your account">${me.display_name || me.username}</a><a href="#" id="signout">Sign out</a>`);
   document.getElementById("signout").onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
 })();

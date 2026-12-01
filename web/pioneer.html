@@ -5,70 +5,102 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PIONEER</title>
 <style>
-/* Demo screens only (DESIGN.md section 8): the final UI is built against docs/FRONTEND_API.md. Styles from Maestro-SC. */
+/* Demo screens (DESIGN.md section 8); the final UI is built against docs/FRONTEND_API.md. */
 :root {
-  --paper:#edebe7; --panel:#e2dfda; --card:#f6f5f2; --ink:#14171c; --ink2:#4b4f57; --muted:#80838a;
-  --line:#c9c5bd; --accent:#1d6b78; --accent-ink:#ffffff; --hover:#d8d4cd;
-  --surface:#fcfcfb; --s1:#2a78d6; --good:#0ca30c; --warning:#fab219; --serious:#ec835a; --critical:#d03b3b;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --paper:#f4f6f8; --panel:#ffffff; --card:#ffffff; --ink:#1b2430; --ink2:#4a5563; --muted:#7b8594;
+  --line:#e3e7ec; --accent:#1f5fa8; --accent-ink:#ffffff; --accent-soft:#e7f0fb; --hover:#f1f5fa;
+  --surface:#ffffff; --s1:#1f5fa8; --good:#2e7d4f; --warning:#a87a12; --serious:#c46a2b; --critical:#b4232c;
+  --g:#2e7d4f; --a:#a87a12; --r:#a51d24; --g-soft:#e5f3ea; --a-soft:#fbf1dc; --r-soft:#fbe6e7;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.05);
 }
 * { box-sizing:border-box }
-body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.45 var(--sans) }
-a { color:inherit }
-.mono { font-family:var(--mono); letter-spacing:.12em; text-transform:uppercase; font-size:11px }
-header { display:flex; align-items:center; gap:20px; padding:12px 24px; border-bottom:1px solid var(--line) }
-.logo { display:flex; align-items:center; gap:10px; font-family:var(--mono); font-weight:700; font-size:17px; letter-spacing:.02em; text-decoration:none }
-.logo i { width:22px; height:22px; background:var(--accent); display:grid; place-items:center; color:var(--accent-ink); font-style:normal; font-size:11px }
-nav { margin-left:auto; display:flex; gap:4px; flex-wrap:wrap }
-nav a { text-decoration:none; padding:6px 10px; border:1px solid transparent }
-nav a.on { border-color:var(--accent); color:var(--accent) }
-.alertbar { padding:8px 24px; border-bottom:1px solid var(--critical); color:var(--critical); display:flex; gap:10px; align-items:center }
+body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 var(--sans) }
+a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underline }
+.mono { font-size:12px; color:var(--muted) }
+header { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+.logo { font-weight:600; font-size:19px; letter-spacing:.28em; color:var(--ink); text-decoration:none !important }
+nav { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
+nav a { color:var(--ink2); padding:7px 14px; border-radius:8px; font-size:14px; line-height:1.2; text-align:center; text-decoration:none !important }
+nav a:hover { background:var(--hover); color:var(--ink) }
+nav a.on { background:var(--accent-soft); color:var(--accent); font-weight:600 }
+#whoami { margin-left:auto; display:flex; gap:12px; align-items:center; color:var(--ink2); font-size:14px; white-space:nowrap }
+#whoami .who { padding:4px 12px; border:1px solid var(--line); border-radius:16px; background:var(--paper) }
+.alertbar { padding:6px 28px; background:#fff; border-bottom:1px solid var(--line); color:var(--critical); display:flex; gap:8px; align-items:center; font-size:12px }
 .alertbar .dot { width:7px; height:7px; border-radius:50%; background:var(--critical) }
-.alertbar.calm { color:var(--ink2); border-bottom-color:var(--line) } .alertbar.calm .dot { background:var(--good) }
-main { max-width:1320px; margin:0 auto; padding:28px 24px 80px }
-.eyebrow { color:var(--accent); font-weight:700 }
-h1 { font-size:38px; line-height:1.05; margin:6px 0 4px; letter-spacing:-.02em; font-weight:800 }
-.titlebar { display:flex; align-items:flex-end; justify-content:space-between; border-left:2px solid var(--line); padding-left:24px; margin-bottom:24px }
-.grid4 { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); border-top:1px solid var(--line); border-left:1px solid var(--line) }
-.mod { background:var(--panel); padding:24px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); min-height:160px; text-decoration:none; display:block }
-.mod:hover { background:var(--hover) } .mod h3 { margin:0 0 8px; font-size:15px; letter-spacing:.08em; text-transform:uppercase } .mod p { margin:0; color:var(--ink2); font-size:13px }
-.badge { display:inline-block; font-family:var(--mono); font-size:10px; letter-spacing:.1em; padding:2px 6px; border:1px solid var(--line); color:var(--muted); margin-top:10px }
-.badge.live { border-color:var(--accent); color:var(--accent) }
-.panel { background:var(--panel); border:1px solid var(--line); padding:20px; margin-bottom:20px }
-.panel h2 { margin:0 0 14px; font-size:13px } .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center }
-select, input, button, textarea { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); padding:7px 10px }
-button { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); cursor:pointer; font-family:var(--mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase }
-button.ghost { background:transparent; color:var(--accent) }
-.tag { font-family:var(--mono); font-size:10px; letter-spacing:.08em; padding:2px 6px; border:1px solid currentColor; display:inline-flex; gap:5px; align-items:center }
-.tag.critical { color:var(--critical) } .tag.warning { color:#b07a00 } .tag.good { color:var(--good) } .tag.serious { color:#b8532c }
-table { border-collapse:collapse; width:100%; font-size:12px } th, td { padding:5px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
-th { color:var(--muted); font-weight:500 } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
+.alertbar.calm { color:var(--muted) } .alertbar.calm .dot { background:var(--good) } .alertbar a { color:inherit }
+main { max-width:1440px; margin:0 auto; padding:28px 28px 80px }
+.eyebrow { display:none }
+h1 { font-size:32px; line-height:1.15; margin:0 0 4px; font-weight:400; letter-spacing:-.01em }
+.titlebar { margin-bottom:22px } .titlebar .mono { font-size:15px; color:var(--ink2) }
+.grid4 { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px }
+.mod { background:#fff; padding:20px; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); color:var(--ink); display:block }
+.mod:hover { border-color:var(--accent); text-decoration:none } .mod h3 { margin:0 0 6px; font-size:16px; font-weight:600 } .mod p { margin:0; color:var(--ink2); font-size:13px }
+.badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; background:var(--paper); color:var(--muted); margin-top:10px }
+.badge.live { background:var(--accent-soft); color:var(--accent) }
+.panel { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:18px }
+.panel h2 { margin:0 0 12px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2) } .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center }
+select, input, button, textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid #cfd6de; border-radius:8px; padding:8px 11px }
+select:focus, input:focus { outline:2px solid var(--accent-soft); border-color:var(--accent) }
+button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; font-weight:500 }
+button:hover { filter:brightness(1.08) } button.ghost { background:#fff; color:var(--accent) }
+.tag { font-size:11px; padding:2px 8px; border:1px solid currentColor; border-radius:10px; display:inline-flex; gap:5px; align-items:center; color:var(--ink2) }
+.tag.critical { color:var(--r) } .tag.warning { color:var(--a) } .tag.good { color:var(--g) } .tag.serious { color:var(--serious) }
+table { border-collapse:collapse; width:100%; font-size:13px } th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
+th { color:var(--ink2); font-weight:600; background:#fafbfc } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
 td.sealed { color:var(--muted); font-style:italic }
-.rag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; border:1px solid }
-.rag.g { color:#006300; background:#e3f4e3; border-color:#0ca30c } .rag.a { color:#7a4f00; background:#fdf1d6; border-color:#fab219 }
-.rag.r { color:#9b1c1c; background:#fbe4e4; border-color:#d03b3b } td.when { white-space:nowrap } td.long { min-width:220px }
+.rag { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:500; white-space:nowrap }
+.rag.g { color:var(--g); background:var(--g-soft) } .rag.a { color:var(--a); background:var(--a-soft) } .rag.r { color:var(--r); background:var(--r-soft) }
+td.when { white-space:nowrap } td.long { min-width:220px }
 details summary { cursor:pointer; color:var(--ink2); margin:8px 0; font-size:12px }
 .split { display:grid; grid-template-columns:3fr 1fr; gap:16px } @media (max-width:900px) { .split { grid-template-columns:1fr } }
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px }
-.stat { background:var(--card); border:1px solid var(--line); padding:12px } .stat .v { font-size:26px; font-weight:600 } .stat .l { color:var(--muted) }
+.stat { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:14px } .stat .v { font-size:26px; font-weight:600 } .stat .l { color:var(--muted) }
 .empty { color:var(--muted); padding:20px 0 }
-dialog { background:var(--card); color:var(--ink); border:1px solid var(--critical); padding:22px; max-width:560px; width:92vw }
-dialog::backdrop { background:rgba(0,0,0,.55) } dialog h2 { margin:0 0 10px; font-size:18px } dialog label { display:block; margin:10px 0 4px; font-size:12px; color:var(--ink2) }
+dialog { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:24px; max-width:560px; width:92vw }
+dialog::backdrop { background:rgba(16,24,40,.45) } dialog h2 { margin:0 0 10px; font-size:18px } dialog label { display:block; margin:10px 0 4px; font-size:12px; color:var(--ink2) }
 dialog input { width:100% } dialog ul { margin:6px 0; padding-left:18px; color:var(--ink2) }
-button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:transparent; color:var(--ink); border-color:var(--line) }
-button:disabled { opacity:.4; cursor:not-allowed }
+button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:#fff; color:var(--ink); border-color:#cfd6de }
+button:disabled { opacity:.45; cursor:not-allowed }
+/* Bid Management dashboard */
+.kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:18px } @media (max-width:900px) { .kpis { grid-template-columns:repeat(2,1fr) } }
+.kpi { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 20px; cursor:pointer; text-align:left; color:var(--ink) }
+.kpi:hover, .kpi.on { border-color:var(--accent) } .kpi .l { color:var(--ink2); font-size:15px } .kpi .v { font-size:36px; font-weight:500; margin-top:4px } .kpi .s { color:var(--muted); font-size:12px }
+.board { display:grid; grid-template-columns:230px 1fr 290px; gap:16px; align-items:start } @media (max-width:1200px) { .board { grid-template-columns:200px 1fr } .board .right { grid-column:1 / -1 } }
+.card { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow) }
+.card h3 { margin:0; padding:16px 18px 10px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2) }
+.steps { padding:0 10px 12px } .step { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:1px solid transparent; border-radius:8px; padding:10px 12px; margin-bottom:4px; cursor:pointer }
+.step:hover { background:var(--hover) } .step.on { border-color:var(--accent); background:var(--accent-soft) }
+.step .t { display:flex; justify-content:space-between; font-size:16px } .step .t b { font-weight:500 } .step .t span { color:var(--ink2) }
+.mini { display:flex; gap:4px; margin-top:6px } .mini i { font-style:normal; font-size:11px; min-width:20px; text-align:center; padding:0 5px; border-radius:4px; border:1px solid }
+.mini .g { color:var(--g); background:var(--g-soft); border-color:#b9dcc6 } .mini .a { color:var(--a); background:var(--a-soft); border-color:#ecd49c } .mini .r { color:var(--r); background:var(--r-soft); border-color:#efb9bc }
+.rfqs .top { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--line); color:var(--ink2) }
+.rfqs .top label { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink) } .rfqs table { font-size:14px }
+.rfqs th { background:#fff; font-weight:600; color:var(--ink); border-bottom:1px solid var(--line) } .rfqs td { border-bottom:1px solid #eef1f4 }
+.rfqs tr.click { cursor:pointer } .rfqs td:nth-child(1), .rfqs td:nth-child(3) { white-space:nowrap } .rfqs tr.click:hover td { background:var(--hover) }
+.rfqs .scroll { max-height:620px; overflow:auto } .sub { display:block; color:var(--muted); font-size:12px }
+.match b { font-weight:600 } .match .lvl { display:inline-block; font-size:10px; font-weight:700; padding:0 5px; border-radius:3px; margin-top:2px }
+.lvl.hi { background:var(--g-soft); color:var(--g) } .lvl.mid { background:var(--a-soft); color:var(--a) } .lvl.lo { background:var(--r-soft); color:var(--r) }
+.bars { padding:0 18px 16px } .bar { display:grid; grid-template-columns:96px 1fr 24px; gap:10px; align-items:center; font-size:14px; margin:7px 0 }
+.bar .track { display:flex; height:12px; border-radius:3px; overflow:hidden; background:#eef1f4 } .bar .track i { display:block; height:100% }
+.bar .n { text-align:right; color:var(--ink2) } .legend { display:flex; gap:14px; font-size:12px; color:var(--ink2); margin-top:10px } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
+.drawer { position:fixed; right:0; top:0; bottom:0; width:min(520px, 94vw); background:#fff; box-shadow:-8px 0 24px rgba(16,24,40,.12); padding:24px; overflow:auto; z-index:9; display:none }
+.drawer.open { display:block } .drawer .x { position:absolute; right:16px; top:12px; background:#fff; color:var(--ink2); border:0; font-size:22px }
+.kv { display:grid; grid-template-columns:150px 1fr; gap:6px 12px; font-size:14px } .kv dt { color:var(--muted) } .kv dd { margin:0 }
 </style>
 </head>
 <body>
 <header>
-  <a class="logo" href="#home"><i>P</i>PIONEER</a>
-  <nav class="mono" id="nav">
-    <a href="#home">Home</a><a href="#data">Data</a><a href="#config">Configuration</a><a href="/governance">Governance</a><a href="#alerts">Alerts</a><a href="#admin">Admin</a>
+  <a class="logo" href="#bids">PIONEER</a>
+  <nav id="nav">
+    <a href="#bids">Bid<br>Management</a><a href="#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="#catalogue">Capability<br>Catalogue</a>
+    <a href="#data">Data<br>Explorer</a><a href="#config">Load<br>Data</a><a href="/governance">Data<br>Governance</a><a href="#admin">Admin<br>Console</a>
   </nav>
-  <span class="mono" id="whoami" style="color:var(--ink2);white-space:nowrap"></span>
+  <span id="whoami"></span>
 </header>
 <div class="alertbar mono calm" id="alertbar"><span class="dot"></span><a href="#alerts" id="alerttext">Loading alerts…</a></div>
 <main id="view"></main>
+<aside class="drawer" id="drawer" aria-label="RFQ detail"><button class="x" onclick="closeDrawer()" aria-label="Close">×</button><div id="dbody"></div></aside>
 <dialog id="delDlg" aria-labelledby="delTitle"><form method="dialog" id="delForm">
   <h2 id="delTitle">Delete data</h2><div id="delBody"></div>
   <label for="delUser">Your name or role (recorded in the audit log)</label><input id="delUser" required autocomplete="name">
@@ -106,7 +138,9 @@ const ragPill = v => { const c = ragOf(v); return c ? `<span class="rag ${c}">${
 const api = p => fetch(p).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
 const post = (p, body) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})})
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
-const head = (eyebrow, title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">${eyebrow}</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
+const tcase = t => /[a-z]/.test(String(t)) ? t : String(t).toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+const head = (eyebrow, title, sub) => `<div class="titlebar"><h1>${tcase(title)}</h1>${sub ? `<div class="mono">${sub}</div>` : ""}</div>`;
+const closeDrawer = () => $("#drawer").classList.remove("open");
 const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
 let ME = {};
 
@@ -132,10 +166,89 @@ async function viewHome(v) {
      <p style="color:var(--ink2);font-size:13px;margin-top:18px">The bid workspace screens (dashboard, Review, Engineering, Production, Finance, Create Bid, Journal) come in Phase 2, and sourcing events, opening and scoring in Phase 3 (DESIGN.md section 8).</p>`;
 }
 
+// ------------------------------------------------------------------ Bid Management dashboard (the storyboard's RFQ book)
+const STEPS = ["New", "Review", "Engineering", "Production", "Finance", "Bid Approval"];
+const RAGKEY = st => ({"on time": "g", "due soon": "a", "late": "r", "late start": "r"})[String(st || "").toLowerCase()] || "g";
+const shortDate = v => { if (!v) return "—"; const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v : v + "Z");
+  return isNaN(d) ? esc(v) : d.toLocaleDateString("en-GB", {day: "2-digit", month: "short", year: "2-digit", timeZone: "UTC"}).replace(/ /g, "-").toUpperCase(); };
+const BM = {step: "all", kpi: null, byMatch: true};
+
+async function viewBids(v) {
+  const all = path => api(path).then(r => r.rows).catch(() => []);
+  const [opps, tenders, lines, orgs] = await Promise.all([
+    all("/api/entities/opportunity/records?page_size=500"), all("/api/entities/tender/records?page_size=500"),
+    all("/api/entities/tender_line/records?page_size=500&sort=line_number"), all("/api/entities/organisation/records?kind=own_facility")]);
+  const tByOpp = {}, lByOpp = {};
+  tenders.forEach(t => tByOpp[t.opportunity_id] = tByOpp[t.opportunity_id] || t);
+  lines.forEach(l => (lByOpp[l.opportunity_id] = lByOpp[l.opportunity_id] || []).push(l));
+  const open = opps.filter(o => STEPS.includes(o.stage)).map(o => ({...o, tender: tByOpp[o.opportunity_id], lines: lByOpp[o.opportunity_id] || []}));
+  const facility = orgs.map(o => o.name).join(" and ") || "your facilities";
+  const count = f => open.filter(f).length;
+  const KPI = [["late start", "Late Starts", "not started and close to the due date", o => o.status === "late start"],
+               ["progress", "In Progress", "past New, before submission", o => o.stage !== "New"],
+               ["late", "Late", "past the response due date", o => o.status === "late"],
+               ["due soon", "Due Soon", "due within days", o => o.status === "due soon"]];
+  const rag = list => ({g: list.filter(o => RAGKEY(o.status) === "g").length, a: list.filter(o => RAGKEY(o.status) === "a").length, r: list.filter(o => RAGKEY(o.status) === "r").length});
+  v.innerHTML = `<div class="titlebar"><h1>Bid Management</h1><div class="mono">The RFQ book for ${esc(facility)}: from the RFQ to the bid.</div></div>
+    <div class="kpis">${KPI.map(([k, l, s2, f]) => `<button class="kpi ${BM.kpi === k ? "on" : ""}" data-kpi="${k}"><div class="l">${l}</div><div class="v">${count(f)}</div><div class="s">${s2}</div></button>`).join("")}</div>
+    <div class="board">
+      <div class="card"><h3>RFQs by bid step</h3><div class="steps">
+        ${[["all", "All open", open]].concat(STEPS.map(st => [st, st, open.filter(o => o.stage === st)])).map(([k, l, list]) => { const c = rag(list);
+          return `<button class="step ${BM.step === k ? "on" : ""}" data-step="${esc(k)}"><div class="t"><b>${esc(l)}</b><span>${list.length}</span></div>
+            ${k === "all" ? "" : `<div class="mini"><i class="g" title="on time">${c.g}</i><i class="a" title="due soon">${c.a}</i><i class="r" title="late or late start">${c.r}</i></div>`}</button>`; }).join("")}
+      </div></div>
+      <div class="card rfqs"><div class="top"><span id="rfqCount"></span><label><input type="checkbox" id="byMatch" ${BM.byMatch ? "checked" : ""}> High match confidence first</label></div>
+        <div class="scroll"><table><thead><tr><th>RFQ #</th><th>Closing</th><th>Part # / NSN</th><th>Description</th><th>Match %</th><th>Received</th><th>Bid step</th><th>Status</th></tr></thead><tbody id="rfqRows"></tbody></table></div></div>
+      <div class="right"><div class="card"><h3>Status by bid step</h3><div class="bars">
+        ${STEPS.map(st => { const list = open.filter(o => o.stage === st), c = rag(list), n = list.length || 1;
+          return `<div class="bar"><span>${esc(st)}</span><span class="track">${["g", "a", "r"].map(k => c[k] ? `<i style="width:${100 * c[k] / n}%;background:var(--${k})" title="${c[k]}"></i>` : "").join("")}</span><span class="n">${list.length}</span></div>`; }).join("")}
+        <div class="legend"><span><i style="background:var(--g)"></i>On Time</span><span><i style="background:var(--a)"></i>Due Soon</span><span><i style="background:var(--r)"></i>Late</span></div></div></div>
+        <div class="card" style="margin-top:16px"><h3>Totals</h3><div class="bars">${(() => { const c = rag(open), n = open.length || 1;
+          return [["g", "On time"], ["a", "Due soon"], ["r", "Late or late start"]].map(([k, l]) => `<div class="bar"><span>${l}</span><span class="track"><i style="width:${100 * c[k] / n}%;background:var(--${k})"></i></span><span class="n">${c[k]}</span></div>`).join(""); })()}
+          <p style="color:var(--muted);font-size:12px;margin:10px 0 0">${open.length} open RFQ(s) you may see. Click a row for details.</p></div></div></div>
+    </div>`;
+  const rows = () => {
+    let list = open.filter(o => BM.step === "all" || o.stage === BM.step);
+    if (BM.kpi) list = list.filter(KPI.find(x => x[0] === BM.kpi)[3]);
+    list.sort((a, b) => BM.byMatch ? (b.match_score ?? -1) - (a.match_score ?? -1) : String(a.due_at).localeCompare(String(b.due_at)));
+    $("#rfqCount").textContent = `${list.length} RFQ${list.length === 1 ? "" : "s"}${BM.step !== "all" ? " in " + BM.step : ""}${BM.kpi ? " · " + KPI.find(x => x[0] === BM.kpi)[1] : ""}`;
+    $("#rfqRows").innerHTML = list.map(o => { const l = o.lines[0] || {}, t = o.tender || {}, m = o.match_score;
+      const lvl = m == null ? "" : m >= 85 ? '<span class="lvl hi">BID</span>' : m >= 65 ? '<span class="lvl mid">REVIEW</span>' : '<span class="lvl lo">LOW</span>';
+      return `<tr class="click" data-opp="${esc(o.opportunity_id)}"><td><b>${esc(t.rfq_number || o.opportunity_id)}</b></td><td style="white-space:nowrap">${shortDate(o.due_at)}</td>
+        <td>${esc(l.part_number || "—")}<span class="sub">${esc(l.nsn || "")}</span></td><td>${esc((l.description || o.title || "").toUpperCase())}${o.lines.length > 1 ? `<span class="sub">+${o.lines.length - 1} more line(s)</span>` : ""}</td>
+        <td class="match">${m == null ? "—" : `<b>${num(m, 0)}%</b><br>${lvl}`}</td><td style="white-space:nowrap">${shortDate(t.issue_date)}</td><td>${esc(o.stage)}</td><td>${ragPill(o.status)}</td></tr>`; }).join("")
+      || '<tr><td colspan="8" class="empty">No RFQs here.</td></tr>';
+    v.querySelectorAll("tr[data-opp]").forEach(tr => tr.onclick = () => showRfq(open.find(o => o.opportunity_id === tr.dataset.opp)));
+  };
+  rows();
+  v.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { BM.step = b.dataset.step; viewBids(v); });
+  v.querySelectorAll("[data-kpi]").forEach(b => b.onclick = () => { BM.kpi = BM.kpi === b.dataset.kpi ? null : b.dataset.kpi; viewBids(v); });
+  $("#byMatch").onchange = e => { BM.byMatch = e.target.checked; rows(); };
+}
+
+async function showRfq(o) {
+  const t = o.tender || {}, q = encodeURIComponent(o.opportunity_id);
+  const [reqs, journal] = await Promise.all([api(`/api/entities/requirement/records?opportunity_id=${q}&page_size=200&layer=all`).catch(() => ({total: 0})),
+                                             api(`/api/entities/journal_entry/records?opportunity_id=${q}&layer=all`).catch(() => ({rows: []}))]);
+  const kv = pairs => `<dl class="kv">${pairs.filter(([, val]) => val != null && val !== "").map(([k, val]) => `<dt>${k}</dt><dd>${val}</dd>`).join("")}</dl>`;
+  $("#dbody").innerHTML = `<div class="mono">${esc(o.opportunity_id)}</div><h2 style="margin:4px 0 6px;font-weight:500">${esc(o.title)}</h2>
+    <p>${ragPill(o.status)} <span class="tag">${esc(o.stage)}</span> <span class="tag">${esc(o._meta.classification)}</span></p>
+    <div class="panel"><h2>RFQ</h2>${kv([["RFQ number", esc(t.rfq_number)], ["Revision", esc(t.revision)], ["Issued by", esc(t.issued_by)], ["Received", fmtDate(t.issue_date)],
+      ["Response due", fmtDate(o.due_at, o.due_time_zone)], ["Delivery", esc(t.delivery_requested)], ["Contract type", esc(t.contract_type)], ["FOB", esc(t.fob)],
+      ["Inspection", esc(t.inspection_point)], ["Destination", esc(t.destination)], ["Owner", esc(o.owner)], ["Facility", esc(o.facility_id)],
+      ["Match score", o.match_score == null ? null : num(o.match_score, 0) + "%"]])}</div>
+    <div class="panel"><h2>Line items (${o.lines.length})</h2>${o.lines.length ? `<table><tr><th>Line</th><th>Part # / NSN</th><th>Description</th><th class="n">Qty</th><th>Delivery</th></tr>
+      ${o.lines.map(l => `<tr><td>${esc(l.line_number)}</td><td>${esc(l.part_number)}<span class="sub">${esc(l.nsn || "")}</span></td><td>${esc(l.description)}</td><td class="n">${num(l.quantity, 0)} ${esc(l.uom || "")}</td><td>${esc(l.delivery_schedule)}</td></tr>`).join("")}</table>` : '<p class="empty">No lines loaded.</p>'}</div>
+    <div class="panel"><h2>Technical requirements</h2><p>${reqs.total ? `${reqs.total} requirement(s) you may see. <a href="#data?entity=requirement">Open them</a>` : "None loaded for this RFQ, or none you may see (technical data is often CUI: it needs a CUI clearance and CUI training)."}</p></div>
+    ${journal.rows && journal.rows.length ? `<div class="panel"><h2>Journal</h2>${journal.rows.map(j => `<p><b>${esc(j.author)}</b> · ${fmtDate(j.entry_at)}<br>${esc(j.entry_text)}</p>`).join("")}</div>` : ""}
+    <p style="color:var(--muted);font-size:12px">The bid workspace (Review, Engineering, Production, Finance, Create Bid) comes in Phase 2.</p>`;
+  $("#drawer").classList.add("open");
+}
+
 // ------------------------------------------------------------------ data browser (generic data API)
-async function viewData(v) {
+async function viewData(v, fixed) {
   const p = new URLSearchParams(location.hash.split("?")[1] || ""), ents = await api("/api/entities");
-  const e = p.get("entity") || "opportunity", page = +(p.get("page") || 1), layer = p.get("layer") || "all";
+  const e = fixed || p.get("entity") || "opportunity", page = +(p.get("page") || 1), layer = p.get("layer") || "all";
   const d = await api(`/api/entities/${encodeURIComponent(e)}`), r = await api(`/api/entities/${encodeURIComponent(e)}/records?layer=${layer}&page=${page}&page_size=50`);
   const fields = d.fields.map(f => f.name), sealed = new Set((d.sealed || {}).fields || []);
   const types = Object.fromEntries(d.fields.map(f => [f.name, f.type]));
@@ -185,7 +298,7 @@ async function showOpenings(v) {
 
 // ------------------------------------------------------------------ configuration: load files with classification and scope
 async function viewConfig(v) {
-  v.innerHTML = head("Configuration // the one place data enters Pioneer", "CONFIGURATION", "Every file is hashed and kept in the object store; tables are profiled, mapped and governed (Bronze → Silver → Gold).") +
+  v.innerHTML = head("Load data", "Load Data", "Every file is hashed and kept in the object store; tables are profiled, mapped and governed (Bronze → Silver → Gold).") +
     `<div class="panel"><h2 class="mono">Load files · Excel, CSV, JSON, PDF, text</h2>
       <div class="row"><input type="file" id="files" multiple aria-label="Files to load"><input id="uname" placeholder="Your name or role" aria-label="Your name or role">
         <select id="cls" aria-label="Classification">${LEVELS.map(c => `<option ${c === "Internal" ? "selected" : ""}>${c}</option>`).join("")}</select></div>
@@ -280,9 +393,11 @@ async function viewAlerts(v) {
     try { await post(`/api/alerts/${b.dataset.key}/${b.dataset.act}`, {user: ME.username || localStorage.pioneerUser || "", note}); viewAlerts(v); loadAlerts(); } catch (e) { alert(e.message); } });
 }
 
-const VIEWS = {...(window.STUDIO_VIEWS || {}), ...(window.ADMIN_VIEWS || {}), home: viewHome, data: viewData, config: viewConfig, alerts: viewAlerts};
+const VIEWS = {...(window.STUDIO_VIEWS || {}), ...(window.ADMIN_VIEWS || {}), bids: viewBids, home: viewBids, overview: viewHome, data: viewData, config: viewConfig, alerts: viewAlerts,
+               sourcing: v => viewData(v, "supplier_bid_line"), catalogue: v => viewData(v, "capability")};
 async function route() {
-  const key = (location.hash.slice(1).split(/[/?]/)[0]) || "home";
+  const key = (location.hash.slice(1).split(/[/?]/)[0]) || "bids";
+  closeDrawer();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + key));
   const v = $("#view");
   try { await (VIEWS[key] || viewHome)(v); } catch (e) { v.innerHTML = `<p class="empty">Could not load (${esc(e.message)}).</p>`; }
@@ -291,9 +406,9 @@ addEventListener("hashchange", route);
 (async () => {
   const r = await fetch("/api/auth/me"); if (r.status === 401) { location.href = "/login?next=/"; return; }
   ME = await r.json();
-  const need = {"#config": "configuration", "/governance": "governance", "#admin": "admin"};
+  const need = {"#config": "configuration", "/governance": "governance", "#admin": "admin", "#bids": "sell", "#sourcing": "buy"};
   document.querySelectorAll("#nav a").forEach(a => { const m = need[a.getAttribute("href")]; if (m && !(ME.modules || []).includes(m)) a.remove(); });
-  $("#whoami").innerHTML = ME.username ? `<a href="#account">${esc(ME.display_name || ME.username)}</a> · <a href="#" id="signout">Sign out</a>` : "sign-in off";
+  $("#whoami").innerHTML = ME.username ? `<a href="#account" class="who">${esc(ME.display_name || ME.username)}</a><a href="#" id="signout">Sign out</a>` : '<span class="who">Sign-in off</span>';
   const so = $("#signout"); if (so) so.onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
   if (ME.must_change) location.hash = "#account";
   loadAlerts(); route();

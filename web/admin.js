@@ -3,7 +3,7 @@
 (() => {
 const send = (url, method, body) => fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined})
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
-const head = (title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">Admin console</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
+const head = (title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">Admin console</div><h1>${typeof tcase === "function" ? tcase(title) : title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
 const STATUS = {ACTIVE: "good", PENDING: "warning", DISABLED: "", REJECTED: "critical"};
 const TABS = [["requests", "Access requests"], ["users", "Users & clearances"], ["teams", "Teams (need-to-know)"], ["groups", "Groups & modules"], ["resets", "Passcode resets"], ["log", "Sign-in log"], ["modules", "Packs & demo data"], ["alerts", "Alert rules"]];
 const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];

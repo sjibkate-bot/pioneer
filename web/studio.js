@@ -20,7 +20,7 @@ function flash(msg, bad) {
   let t = $("#stMsg"); if (!t) return alert(msg);
   t.innerHTML = `<p style="color:${bad ? "var(--critical)" : "var(--good)"};margin:6px 0">${bad ? "✗ " : "✓ "}${esc(msg)}</p>`;
 }
-const head = (eyebrow, title, sub) => `<div class="titlebar"><div><div class="mono eyebrow"><a href="#config" style="text-decoration:none">Configuration</a> // ${eyebrow}</div><h1>${title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
+const head = (eyebrow, title, sub) => `<div class="titlebar"><div><div class="mono eyebrow"><a href="#config" style="text-decoration:none">Configuration</a> // ${eyebrow}</div><h1>${typeof tcase === "function" ? tcase(title) : title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
 
 // ------------------------------------------------------------------ delete a batch or one table (confirmed, audited)
 async function confirmLoadedDelete(kind, id, onDone) {
