@@ -44,6 +44,9 @@ button.ghost { background:transparent; color:var(--accent) }
 table { border-collapse:collapse; width:100%; font-size:12px } th, td { padding:5px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
 th { color:var(--muted); font-weight:500 } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
 td.sealed { color:var(--muted); font-style:italic }
+.rag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; border:1px solid }
+.rag.g { color:#006300; background:#e3f4e3; border-color:#0ca30c } .rag.a { color:#7a4f00; background:#fdf1d6; border-color:#fab219 }
+.rag.r { color:#9b1c1c; background:#fbe4e4; border-color:#d03b3b } td.when { white-space:nowrap } td.long { min-width:220px }
 details summary { cursor:pointer; color:var(--ink2); margin:8px 0; font-size:12px }
 .split { display:grid; grid-template-columns:3fr 1fr; gap:16px } @media (max-width:900px) { .split { grid-template-columns:1fr } }
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px }
@@ -82,6 +85,24 @@ const $ = s => document.querySelector(s);
 const esc = v => v == null ? "—" : String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = (v, d = 1) => v == null ? "—" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d});
 const dt = v => v ? new Date(v).toLocaleDateString(undefined, {day: "2-digit", month: "short", year: "numeric"}) : "—";
+// Dates as people read them: "18 Dec 2026" for a date, "18 Dec 2026, 16:00 GMT-5" when a time matters. Values come in UTC;
+// a record's own time zone (e.g. due_time_zone) is used when it has one, otherwise the time is shown in UTC.
+function fmtDate(v, tz) {
+  if (v == null || v === "") return "—";
+  const d = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(v) ? v : v + "Z");
+  if (isNaN(d)) return esc(v);
+  const midnight = d.getUTCHours() === 0 && d.getUTCMinutes() === 0;
+  if (midnight) return d.toLocaleDateString("en-GB", {day: "2-digit", month: "short", year: "numeric", timeZone: "UTC"});
+  try { return d.toLocaleString("en-GB", {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz || "UTC", timeZoneName: "short"}); }
+  catch { return d.toLocaleString("en-GB", {day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC", timeZoneName: "short"}); }
+}
+// Red / amber / green for status-like values
+const RAG = {g: ["on time", "confirmed", "approved", "won", "in-house", "received", "awarded", "opened", "certified", "current", "a"],
+             a: ["due soon", "pending", "clarification", "qualified subcontract", "returned", "review", "published", "evaluating", "closed", "draft", "superseded", "b"],
+             r: ["late", "late start", "failed", "rejected", "lost", "unavailable", "withdrawn", "no-bid", "no bid", "cancelled", "no award", "c", "d"]};
+const RAG_FIELDS = new Set(["status", "disposition", "decision", "result", "state", "substitute_decision"]);
+const ragOf = v => { const k = String(v ?? "").trim().toLowerCase(); return Object.keys(RAG).find(c => RAG[c].includes(k)); };
+const ragPill = v => { const c = ragOf(v); return c ? `<span class="rag ${c}">${esc(v)}</span>` : esc(v); };
 const api = p => fetch(p).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
 const post = (p, body) => fetch(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})})
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
@@ -117,13 +138,20 @@ async function viewData(v) {
   const e = p.get("entity") || "opportunity", page = +(p.get("page") || 1), layer = p.get("layer") || "all";
   const d = await api(`/api/entities/${encodeURIComponent(e)}`), r = await api(`/api/entities/${encodeURIComponent(e)}/records?layer=${layer}&page=${page}&page_size=50`);
   const fields = d.fields.map(f => f.name), sealed = new Set((d.sealed || {}).fields || []);
+  const types = Object.fromEntries(d.fields.map(f => [f.name, f.type]));
+  const cell = (x, f) => {
+    if (x._meta.redacted && x._meta.redacted.fields.includes(f)) return '<td class="sealed">sealed</td>';
+    if (types[f] === "date") return `<td class="when">${fmtDate(x[f], f.startsWith("due") ? x.due_time_zone : null)}</td>`;
+    if (RAG_FIELDS.has(f)) return `<td>${ragPill(x[f])}</td>`;
+    return `<td${/title|description|text|name|notes|reason|item$/.test(f) ? ' class="long"' : ""}>${esc(x[f])}</td>`;
+  };
   v.innerHTML = head("Data // generic data API", esc(d.label).toUpperCase(), `${esc(d.description || "")} · module ${esc(d.module || "shared")}${d.sealed ? " · 🔒 = sealed field" : ""}`) +
     `<div class="panel"><div class="row"><select id="ent" aria-label="Entity">${["shared", "facility", "sell", "buy"].map(dom => `<optgroup label="${dom}">${ents.filter(x => x.domain === dom).map(x => `<option value="${x.name}" ${x.name === e ? "selected" : ""}>${esc(x.label)} (${x.records})</option>`).join("")}</optgroup>`).join("")}</select>
       <select id="lay" aria-label="Layer">${["all", "silver", "gold"].map(l => `<option ${l === layer ? "selected" : ""}>${l}</option>`).join("")}</select>
       <span style="color:var(--ink2)">${num(r.total, 0)} record(s) you may see · page ${r.page} of ${Math.max(r.pages, 1)}</span>
       ${page > 1 ? `<a href="#data?entity=${e}&layer=${layer}&page=${page - 1}">← previous</a>` : ""}${page < r.pages ? `<a href="#data?entity=${e}&layer=${layer}&page=${page + 1}">next →</a>` : ""}</div></div>
     <div class="panel" style="padding:0;overflow:auto"><table><tr>${fields.map(f => `<th>${esc(f)}${sealed.has(f) ? " 🔒" : ""}</th>`).join("")}<th>Classification</th><th>Grade</th></tr>
-      ${r.rows.map(x => `<tr>${fields.map(f => x._meta.redacted && x._meta.redacted.fields.includes(f) ? '<td class="sealed">sealed</td>' : `<td>${esc(x[f])}</td>`).join("")}<td>${esc(x._meta.classification)}</td><td>${esc(x._meta.grade)}</td></tr>`).join("")
+      ${r.rows.map(x => `<tr>${fields.map(f => cell(x, f)).join("")}<td>${esc(x._meta.classification)}</td><td>${x._meta.grade ? `<span class="rag ${ragOf(x._meta.grade)}" title="trust score ${esc(x._meta.score)}">${esc(x._meta.grade)}</span>` : "—"}</td></tr>`).join("")
         || `<tr><td colspan="${fields.length + 2}" class="empty">No records you may see. Records need your module, your clearance for their classification, and (for scoped records) a place on the team.</td></tr>`}</table></div>`;
   $("#ent").onchange = () => location.hash = `#data?entity=${$("#ent").value}&layer=${layer}`;
   $("#lay").onchange = () => location.hash = `#data?entity=${e}&layer=${$("#lay").value}`;
