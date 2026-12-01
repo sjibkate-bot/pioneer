@@ -77,7 +77,15 @@ async def no_stale_pages(request: Request, call_next):
     resp = await call_next(request)
     if not request.url.path.startswith("/api/"):
         resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    # Once per browser (and again whenever CACHE_EPOCH changes): drop whatever the browser cached for this
+    # address before, e.g. Maestro-SC pages. Sent on API answers too, because a stale page still calls the API.
+    if request.cookies.get("pioneer_cache") != CACHE_EPOCH:
+        resp.headers["Clear-Site-Data"] = '"cache"'
+        resp.set_cookie("pioneer_cache", CACHE_EPOCH, max_age=400 * 24 * 3600, samesite="lax", httponly=True)
     return resp
+
+
+CACHE_EPOCH = "2026-12-01"
 
 
 # Maestro-SC addresses a browser may still have open or bookmarked: go to Pioneer's home page.

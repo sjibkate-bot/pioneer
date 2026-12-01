@@ -123,3 +123,12 @@ def test_pages_are_never_served_stale_and_old_maestro_addresses_redirect():
         r = c.get(p, follow_redirects=False)
         assert r.status_code in (302, 307) and r.headers["location"] == "/"
     assert "cache-control" not in c.get("/api/health").headers
+
+
+def test_a_new_browser_is_told_once_to_drop_pages_cached_from_another_app():
+    from fastapi.testclient import TestClient as TC
+    fresh = TC(app)
+    r = fresh.get("/api/health")
+    assert r.headers.get("clear-site-data") == '"cache"' and "pioneer_cache" in r.headers.get("set-cookie", "")
+    assert "clear-site-data" not in fresh.get("/api/health").headers        # only once: the cookie is now set
+    assert "clear-site-data" not in fresh.get("/governance").headers
