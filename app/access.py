@@ -207,6 +207,32 @@ def is_sealed(record: dict, unsealed: Optional[set] = None) -> bool:
     return record.get(spec["by"]) not in unsealed      # no event id: sealed (fail closed)
 
 
+def openings() -> list[dict]:
+    """Sourcing events the caller may see, with their opening state (no bid values)."""
+    from datetime import timezone
+    p = principal()
+    db = get_db()
+    done = {o["_id"]: o for o in db.sealed_openings.find({})}
+    out, seen = [], set()
+    for e in visible(db.records.find(restrict({"record_type": "sourcing_event", "layer": {"$nin": ["history", "duplicate"]}})), p):
+        eid = e.get("sourcing_event_id")
+        if not eid or eid in seen:
+            continue
+        seen.add(eid)
+        at = e.get("opening_at")
+        at_utc = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)) if isinstance(at, datetime) else None
+        o = done.get(eid)
+        not_sealed = e.get("sealed") is not None and _not_sealed_flag(e["sealed"])
+        out.append({"sourcing_event_id": eid, "title": e.get("title"), "opening_at": at_utc,
+                    "bids": db.records.count_documents({"record_type": "supplier_bid_line", "sourcing_event_id": eid,
+                                                        "layer": {"$nin": ["history", "duplicate"]}}),
+                    "two_person_opening": str(e.get("two_person_opening") or "").lower() in ("true", "yes", "1"),
+                    "state": "not sealed" if not_sealed else "opened" if o else "sealed",
+                    "opened_at": o and o["opened_at"], "opened_by": o and o["opened_by"],
+                    "can_open_now": bool(not o and not not_sealed and at_utc and now() >= at_utc)})
+    return sorted(out, key=lambda x: x["sourcing_event_id"])
+
+
 def open_event(event_id: str, user: str, second_user: Optional[str] = None) -> dict:
     """The audited opening of a sealed sourcing event (Phase 1 core of section 6.3; the screen,
     late-bid handling and encryption at rest come in Phase 3). Refused before opening_at."""

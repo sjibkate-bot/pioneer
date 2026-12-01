@@ -128,16 +128,8 @@ def test_sealed_prices_are_redacted_for_admins_and_event_owners():
     # an event owner is not an opener; the opener (on the team) may open after opening_at
     opal = member(admin, "opal", ["Sourcing team"], clearances=["Public", "Internal", "Commercially confidential"])
     assert opal.get("/api/entities/supplier_bid_line/records").json()["rows"][0]["unit_price"] is None
-    from app.auth import CURRENT_USER, me
-    tok = CURRENT_USER.set(me("chief"))
-    try:
-        with pytest.raises(PermissionError):
-            access.open_event("SE-1", "chief")
-    finally:
-        CURRENT_USER.reset(tok)
-    tok = CURRENT_USER.set(me("opal"))
-    try:
-        access.open_event("SE-1", "opal")
-    finally:
-        CURRENT_USER.reset(tok)
+    r = admin.post("/api/sourcing-events/SE-1/open", json={"user": "chief"})
+    assert r.status_code == 403 and "opener" in r.json()["detail"], "an administrator who is not the opener cannot open"
+    admin.patch("/api/admin/users/opal", json={"groups": ["Sourcing team"]})
+    assert opal.post("/api/sourcing-events/SE-1/open", json={"user": "opal"}).status_code == 200
     assert opal.get("/api/entities/supplier_bid_line/records").json()["rows"][0]["unit_price"] == 198.5

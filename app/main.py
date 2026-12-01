@@ -734,6 +734,26 @@ def document_content(sha256: str):
                     headers={"Content-Disposition": f'attachment; filename="{d.get("filename") or sha256}"'})
 
 
+# ---------------------------------------------------------------- sealed sourcing events: the audited opening
+@app.get("/api/sourcing-events/openings")
+def sourcing_openings():
+    """Sourcing events you may see: opening time, sealed / opened / not sealed, and whether it can be opened now."""
+    return access.openings()
+
+
+@app.post("/api/sourcing-events/{event_id}/open")
+def sourcing_open(event_id: str, body: dict = Body(default={})):
+    """The audited opening (DESIGN.md 6.3). body: {user, second_user?}. Refused before opening_at (409) and, with
+    sign-in on, for anyone who is not an opener on the event's team (403). After it, the bids' values are readable."""
+    try:
+        o = access.open_event(event_id, (body.get("user") or "").strip(), (body.get("second_user") or "").strip() or None)
+    except KeyError:
+        raise HTTPException(404, "Unknown sourcing event")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    return {"sourcing_event_id": event_id, "opened_at": o["opened_at"], "opened_by": o["opened_by"], "bids": len(o.get("bids") or [])}
+
+
 # ---------------------------------------------------------------- audit and AI call log
 @app.get("/api/audit")
 def audit_log(limit: int = Query(100, le=1000), before: Optional[int] = None):

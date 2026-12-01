@@ -150,11 +150,37 @@ async function viewData(v) {
       <select id="lay" aria-label="Layer">${["all", "silver", "gold"].map(l => `<option ${l === layer ? "selected" : ""}>${l}</option>`).join("")}</select>
       <span style="color:var(--ink2)">${num(r.total, 0)} record(s) you may see · page ${r.page} of ${Math.max(r.pages, 1)}</span>
       ${page > 1 ? `<a href="#data?entity=${e}&layer=${layer}&page=${page - 1}">← previous</a>` : ""}${page < r.pages ? `<a href="#data?entity=${e}&layer=${layer}&page=${page + 1}">next →</a>` : ""}</div></div>
+    ${["supplier_bid_line", "sourcing_event", "supplier_bid"].includes(e) ? '<div id="openings"></div>' : ""}
     <div class="panel" style="padding:0;overflow:auto"><table><tr>${fields.map(f => `<th>${esc(f)}${sealed.has(f) ? " 🔒" : ""}</th>`).join("")}<th>Classification</th><th>Grade</th></tr>
       ${r.rows.map(x => `<tr>${fields.map(f => cell(x, f)).join("")}<td>${esc(x._meta.classification)}</td><td>${x._meta.grade ? `<span class="rag ${ragOf(x._meta.grade)}" title="trust score ${esc(x._meta.score)}">${esc(x._meta.grade)}</span>` : "—"}</td></tr>`).join("")
         || `<tr><td colspan="${fields.length + 2}" class="empty">No records you may see. Records need your module, your clearance for their classification, and (for scoped records) a place on the team.</td></tr>`}</table></div>`;
   $("#ent").onchange = () => location.hash = `#data?entity=${$("#ent").value}&layer=${layer}`;
   $("#lay").onchange = () => location.hash = `#data?entity=${e}&layer=${$("#lay").value}`;
+  if ($("#openings")) showOpenings(v);
+}
+
+// Sealed sourcing events: nobody (administrators included) sees prices until the audited opening,
+// allowed once the opening time has passed, by an "opener" on the event's team (anyone when sign-in is off).
+async function showOpenings(v) {
+  const ev = await api("/api/sourcing-events/openings");
+  if (!ev.length) return;
+  const pill = s => `<span class="rag ${s === "sealed" ? "a" : "g"}">${s === "sealed" ? "🔒 sealed" : s}</span>`;
+  $("#openings").innerHTML = `<div class="panel"><h2 class="mono">Sealed sourcing events · audited opening</h2>
+    <p style="color:var(--ink2);font-size:13px;margin-top:0">Prices, lead times and terms stay sealed for everyone, administrators included, until the event is opened. Opening is possible once the opening time has passed, by the event's <b>opener</b>; it is recorded in the audit log and cannot be undone.</p>
+    <table><tr><th>Event</th><th>Title</th><th class="n">Bids</th><th>Opening time</th><th>State</th><th></th></tr>
+    ${ev.map(x => `<tr><td class="mono" style="font-size:12px;letter-spacing:0">${esc(x.sourcing_event_id)}</td><td>${esc(x.title)}</td><td class="n">${x.bids}</td>
+      <td class="when">${fmtDate(x.opening_at)}</td><td>${pill(x.state)}${x.opened_at ? `<div style="font-size:11px;color:var(--muted)">by ${esc((x.opened_by || []).join(" + "))}, ${fmtDate(x.opened_at)}</div>` : ""}</td>
+      <td>${x.can_open_now ? `<button data-open="${esc(x.sourcing_event_id)}" data-two="${x.two_person_opening}">Open bids</button>`
+        : x.state === "sealed" ? '<span style="color:var(--muted);font-size:12px">opening time not reached</span>' : ""}</td></tr>`).join("")}</table><div id="openMsg"></div></div>`;
+  v.querySelectorAll("[data-open]").forEach(b => b.onclick = async () => {
+    const id = b.dataset.open;
+    const who = (prompt(`Open the sealed bids of ${id}? This is recorded in the audit log and cannot be undone.\n\nYour name (the opener):`, ME.username || localStorage.pioneerUser || "") || "").trim();
+    if (!who) return;
+    let second = "";
+    if (b.dataset.two === "true") { second = (prompt("This event needs two people to open it. Name of the second person:") || "").trim(); if (!second) return; }
+    try { await post(`/api/sourcing-events/${encodeURIComponent(id)}/open`, {user: who, second_user: second}); route(); }
+    catch (err) { $("#openMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(err.message)}</p>`; }
+  });
 }
 
 // ------------------------------------------------------------------ configuration: load files with classification and scope

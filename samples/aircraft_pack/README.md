@@ -36,6 +36,6 @@ The files are in [`out/`](out). Some contain deliberate mistakes, so you can wat
 - **Governance → 02 Filter & dedup**: the canteen menu was blocked at Gate 1 and is kept in Bronze.
 - **Governance → 07 Audit chain**: every load and decision, hash-chained and intact.
 - **Governance → 08 AI calls**: with the AI switched on, the CUI drawing notes and requirements are refused, never sent.
-- Event `SE-AC-051`'s opening time has passed, so a team member with the `opener` role can open it and its prices appear. `SE-AC-052` stays sealed until 15 January 2027.
+- **Data → Supplier bid line → Open bids**: event `SE-AC-051`'s opening time has passed, so it can be opened (by the team's `opener` when sign-in is on); its prices then appear and the opening is in the audit log. `SE-AC-052` stays sealed until 15 January 2027.
 
 Rebuild the files with `python samples/aircraft_pack/build_aircraft_pack.py`. `tests/test_aircraft_pack.py` loads them the same way and checks every expectation above.

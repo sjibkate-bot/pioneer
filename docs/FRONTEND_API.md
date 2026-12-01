@@ -163,7 +163,12 @@ Before its event's opening, a supplier bid line looks like this for **everyone**
 ```
 * The supplier and the fact that a bid arrived are visible; price, lead time and terms are `null`, and unmapped columns (`ext.*`) are removed.
 * A query that filters, sorts, groups or aggregates on a sealed field (or on `ext.*`) **only sees unsealed records**, so totals cannot reveal a price. Counting bids per supplier works: `GET /api/entities/supplier_bid_line/aggregate?group_by=supplier`.
-* The opening is an audited action by a team member with role `opener`, after `opening_at` (`access.open_event`; its screen and API come in Phase 3). After it, the same calls return the values.
+* The opening is an audited action by a team member with role `opener` (anyone when sign-in is off), after `opening_at`. After it, the same calls return the values.
+
+| Call | |
+|---|---|
+| `GET /api/sourcing-events/openings` | Events you may see: `{sourcing_event_id, title, opening_at, bids, two_person_opening, state (sealed / opened / not sealed), opened_at, opened_by, can_open_now}` |
+| `POST /api/sourcing-events/{id}/open` | `{user, second_user?}`. `409` before `opening_at` or when a second person is required, `403` for anyone who is not the event's opener (administrators included), `404` unknown event. Audited; cannot be undone. |
 
 ### summary
 `GET /api/entities/{entity}/summary` → `{records, grades, fields: [{field, type, filled_pct, distinct, min, max, avg, sum, top[]}], extensions[]}`. Use `top` for drop-down filter options, number `min`/`max` for range sliders and the date range for the date picker. Sealed values are not in it.
@@ -278,7 +283,7 @@ Until then, every Phase 2/3 entity is already readable (and loadable) through se
 
 ## Not in the API yet
 * **The workflow** (stages, gates, approvals, versions, submission): Phase 2.
-* **Opening a sealed event over the API**, late bids, encryption of prices at rest: Phase 3. The opening exists as an audited server function.
+* **Late bids and encryption of prices at rest**: Phase 3.
 * **Document reading** (text, OCR, title blocks, requirement extraction and review): Phase 2. Files are stored and registered now.
 * **Retention disposal**: the rules are carried on records; the reviewed disposal job is not built.
 * **Saved views**: front-end dashboards and filters are not stored server-side.

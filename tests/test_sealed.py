@@ -55,6 +55,7 @@ WRITES = {
     ("POST", "/api/data/sources/{source}/delete"), ("POST", "/api/data/delete-all"), ("PUT", "/api/governance/config"),
     ("POST", "/api/governance/products/{pid}/certify"), ("POST", "/api/governance/quarantine/{qid}/close"),
     ("POST", "/api/governance/decisions/{did}/{action}"), ("POST", "/api/alerts/{key}/{action}"),
+    ("POST", "/api/sourcing-events/{event_id}/open"),      # the audited opening itself: tested below
 }
 
 
@@ -197,11 +198,16 @@ def test_redacted_rows_show_supplier_and_receipt_but_not_terms(loaded):
 
 
 def test_opening_is_refused_before_opening_at_and_audited_after(loaded):
-    with pytest.raises(ValueError, match="sealed until the opening"):
-        access.open_event("SE-2026-032", "opener.one")          # demo event opening in 16 days
+    ev = {e["sourcing_event_id"]: e for e in c.get("/api/sourcing-events/openings").json()}
+    assert ev[EVENT]["state"] == "sealed" and ev[EVENT]["can_open_now"] and ev[EVENT]["bids"] == 3
+    assert ev["SE-2026-032"]["can_open_now"] is False
+    r = c.post("/api/sourcing-events/SE-2026-032/open", json={"user": "opener.one"})   # demo event opening in 16 days
+    assert r.status_code == 409 and "sealed until the opening" in r.json()["detail"]
+    assert c.post("/api/sourcing-events/NOPE/open", json={"user": "opener.one"}).status_code == 404
     before = get_db().audit.count_documents({"action": "sealed_opening"})
-    doc = access.open_event(EVENT, "opener.one")
-    assert doc["opened_by"] == ["opener.one"]
+    r = c.post(f"/api/sourcing-events/{EVENT}/open", json={"user": "opener.one"})
+    assert r.status_code == 200 and r.json()["opened_by"] == ["opener.one"]
+    assert {e["sourcing_event_id"]: e for e in c.get("/api/sourcing-events/openings").json()}[EVENT]["state"] == "opened"
     e = get_db().audit.find_one({"action": "sealed_opening"}, sort=[("seq", -1)])
     assert get_db().audit.count_documents({"action": "sealed_opening"}) == before + 1
     assert e["detail"]["sourcing_event_id"] == EVENT and audit.verify()["ok"]
