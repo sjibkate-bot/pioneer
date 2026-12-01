@@ -62,7 +62,25 @@ dialog::backdrop { background:rgba(16,24,40,.45) } dialog h2 { margin:0 0 10px; 
 dialog input { width:100% } dialog ul { margin:6px 0; padding-left:18px; color:var(--ink2) }
 button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:#fff; color:var(--ink); border-color:#cfd6de }
 button:disabled { opacity:.45; cursor:not-allowed }
+/* Configuration tabs and workflow setup */
+.tabsbar { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-6px 0 20px } .tabsbar a { padding:10px 16px; color:var(--ink2); border-bottom:2px solid transparent; font-weight:500 }
+.tabsbar a.on { color:var(--accent); border-bottom-color:var(--accent) } .tabsbar a:hover { text-decoration:none; color:var(--ink) }
+.banner { border-radius:10px; padding:14px 18px; margin-bottom:16px; border:1px solid } .banner.ok { background:var(--g-soft); border-color:#b9dcc6 }
+.banner.wait { background:var(--a-soft); border-color:#ecd49c } .banner.info { background:var(--accent-soft); border-color:#bcd3ef }
+.stagecfg { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px }
+.stagecfg .panel { margin:0 } .stagecfg .n { font-size:12px; color:var(--muted) } .stagecfg label.f { display:block; font-size:12px; color:var(--ink2); margin:10px 0 4px }
+.stagecfg input, .stagecfg select { width:100% } .chk { display:grid; grid-template-columns:1fr 108px; gap:8px; align-items:center; padding:8px 0; border-top:1px solid #eef1f4; font-size:13px }
+.chk small { display:block; color:var(--muted) } .appr { display:flex; gap:8px; align-items:center; margin:6px 0 } .appr .ok { color:var(--g); font-weight:600 }
 /* Bid workflow */
+.prog { display:flex; margin:4px 0 22px; padding:18px 10px 4px; background:#fff; border:1px solid var(--line); border-radius:10px }
+.pstep { flex:1; text-align:center; position:relative; padding:0 4px 12px; font-size:13px } .pstep::before { content:""; position:absolute; top:15px; left:-50%; width:100%; height:3px; background:#e3e7ec; z-index:0 }
+.pstep:first-child::before { display:none } .pstep.done::before, .pstep.current::before, .pstep.stopped::before { background:var(--g) }
+.pstep .dot { position:relative; z-index:1; width:32px; height:32px; border-radius:50%; display:inline-grid; place-items:center; background:#fff; border:2px solid #cfd6de; color:var(--muted); font-weight:600 }
+.pstep.done .dot { background:var(--g); border-color:var(--g); color:#fff } .pstep.current .dot { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft) }
+.pstep.stopped .dot { background:var(--r); border-color:var(--r); color:#fff } .pstep b { display:block; margin-top:6px; font-weight:500 } .pstep.current b { color:var(--accent); font-weight:600 }
+.pstep small { display:block; color:var(--muted); font-size:11px } .stepcard h2.big { font-size:22px; text-transform:none; letter-spacing:0; color:var(--ink); font-weight:500; margin:2px 0 4px }
+.stepcard .meta { color:var(--ink2); margin:0 0 14px } .sub2 { font-size:13px; font-weight:600; color:var(--ink2); margin:0 0 4px } .fix { margin-top:10px; padding:12px; background:#fafbfc; border:1px dashed #cfd6de; border-radius:8px }
+.bigbtn { padding:10px 18px; font-size:15px } details.more { margin-top:14px; border-top:1px solid var(--line); padding-top:10px } details.more summary { font-size:13px }
 .stepper { display:flex; gap:0; margin:6px 0 18px; overflow-x:auto } .stepper .st { flex:1; min-width:130px; position:relative; padding:12px 14px 12px 22px; background:#fff; border:1px solid var(--line); margin-right:-1px; font-size:13px }
 .stepper .st:first-child { border-radius:10px 0 0 10px } .stepper .st:last-child { border-radius:0 10px 10px 0 }
 .stepper .st b { display:block; font-size:14px; font-weight:600; margin-bottom:2px } .stepper .st small { color:var(--muted); display:block }
@@ -106,7 +124,7 @@ button:disabled { opacity:.45; cursor:not-allowed }
   <a class="logo" href="#bids">PIONEER</a>
   <nav id="nav">
     <a href="#bids">Bid<br>Management</a><a href="#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="#catalogue">Capability<br>Catalogue</a>
-    <a href="#data">Data<br>Explorer</a><a href="#config">Load<br>Data</a><a href="/governance">Data<br>Governance</a><a href="#admin">Admin<br>Console</a>
+    <a href="#data">Data<br>Explorer</a><a href="#config">Setup &amp;<br>Configuration</a><a href="/governance">Data<br>Governance</a><a href="#admin">Admin<br>Console</a>
   </nav>
   <span id="whoami"></span>
 </header>
@@ -153,6 +171,7 @@ const post = (p, body) => fetch(p, {method: "POST", headers: {"Content-Type": "a
 const tcase = t => /[a-z]/.test(String(t)) ? t : String(t).toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 const head = (eyebrow, title, sub) => `<div class="titlebar"><h1>${tcase(title)}</h1>${sub ? `<div class="mono">${sub}</div>` : ""}</div>`;
 const closeDrawer = () => $("#drawer").classList.remove("open");
+const fmtDur = h => h >= 48 ? `${Math.floor(h / 24)} days` : h >= 24 ? `1 day ${Math.round(h - 24)} h` : `${Math.max(0, Math.round(h))} h`;
 const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
 let ME = {};
 
@@ -257,55 +276,131 @@ async function showRfq(o) {
   $("#drawer").classList.add("open");
 }
 
+// ------------------------------------------------------------------ Configuration → Bid workflow (set up once; changes need a Manager and a Director)
+async function viewWorkflowConfig(v) {
+  const o = await api("/api/workflow/config"), act = o.active, prop = o.proposal, isAdmin = (ME.modules || []).includes("configuration");
+  const edit = prop ? prop.definition : act.definition, locked = !!prop || !isAdmin;
+  const groups = ['<option value="">Anyone on the RFQ team</option>'].concat(o.groups.map(g => `<option>${esc(g)}</option>`));
+  const stagesHtml = o.stages.map((s, i) => { const d = edit.stages[s];
+    return `<div class="panel" data-stage="${esc(s)}"><div class="n">${i === 0 ? "Intake" : `Step ${i} of ${o.stages.length - 1}`}</div>
+      <label class="f">Name shown to people</label><input class="lbl" value="${esc(d.label)}" ${locked ? "disabled" : ""}>
+      <div class="row" style="gap:10px"><div style="flex:1"><label class="f">Target time (days)</label><input class="days" type="number" min="1" max="365" value="${d.target_days}" ${locked ? "disabled" : ""}></div>
+        <div style="flex:2"><label class="f">Who approves this step</label><select class="grp" ${locked ? "disabled" : ""}>${groups.join("").replace(`<option>${esc(d.approver_group)}</option>`, `<option selected>${esc(d.approver_group)}</option>`)}</select></div></div>
+      <label class="f">Checks before approval <span style="color:var(--muted)">· required blocks approval, advisory only warns</span></label>
+      ${Object.entries(o.checks).filter(([, c]) => c.stage === s).map(([cid, c]) => `<div class="chk"><div>${esc(c.text)}<small>${esc(c.help)}</small></div>
+        <select data-check="${cid}" ${locked ? "disabled" : ""}>${o.modes.map(m => `<option value="${m}" ${d.checks[cid] === m ? "selected" : ""}>${{required: "Required", advisory: "Advisory", off: "Off"}[m]}</option>`).join("")}</select></div>`).join("")}
+    </div>`; }).join("");
+  const appr = prop ? o.approver_roles.map(role => { const a = (prop.approvals || []).find(x => x.role === role);
+      return `<div class="appr">${a ? `<span class="ok">✓ ${role}</span> ${esc(a.by)} · ${fmtDate(a.at)}${a.comment ? " · " + esc(a.comment) : ""}`
+        : `<span>● ${role}: waiting</span> <button class="plain" data-approve="${role}">Approve as ${role}</button>`}</div>`; }).join("") : "";
+  v.innerHTML = head("Configuration", "Configuration", "Load data, and set up how a bid moves through the facility.") + cfgTabs("#config/workflow") +
+    (!o.configured ? `<div class="banner info"><b>Not set up yet.</b> The built-in default applies. Review the steps below and save them once: they take effect straight away. After that, every change needs a Manager's and a Director's approval.</div>`
+      : `<div class="banner ok"><b>In force: version ${act.version}</b>, since ${fmtDate(act.activated_at)}${(act.approvals || []).length ? ` · approved by ${act.approvals.map(a => `${esc(a.role)} ${esc(a.by)}`).join(" and ")}` : ` · set up by ${esc(act.proposed_by)}`}.</div>`) +
+    (prop ? `<div class="banner wait"><b>Change waiting for approval: version ${prop.version}</b>, proposed by ${esc(prop.proposed_by)} on ${fmtDate(prop.proposed_at)}. Reason: ${esc(prop.reason)}
+        <ul style="margin:8px 0">${o.changes.map(x => `<li>${esc(x)}</li>`).join("")}</ul>${appr}
+        <div class="row" style="margin-top:8px"><button class="plain" id="rej" style="color:var(--r)">Reject…</button><span class="mono">It takes effect when both a Manager and a Director have approved. The proposer cannot approve it.</span></div></div>` : "") +
+    `<div id="cfgMsg"></div><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0;font-weight:500">Steps of a bid</h2>
+      <label class="mono">An RFQ counts as <b>due soon</b> <input id="dsd" type="number" min="1" max="60" value="${edit.due_soon_days}" style="width:70px" ${locked ? "disabled" : ""}> days before its due date</label></div>
+    <div class="stagecfg">${stagesHtml}</div>
+    ${locked ? (prop ? "" : '<p class="mono" style="margin-top:14px">Only people with the configuration module can change the workflow.</p>')
+      : `<div class="panel" style="margin-top:16px">${o.configured ? `<label class="f" style="font-size:13px">Reason for the change (sent to the Manager and the Director)</label>
+          <div class="row"><input id="why" style="flex:1" placeholder="e.g. forging RFQs need more engineering time"><button id="propose">Submit change for approval</button></div>`
+        : `<div class="row"><span style="flex:1">This is a one-time setup: it takes effect now, and later changes need approval.</span><button id="setup">Save and put in force</button></div>`}</div>`}
+    <div class="panel" style="margin-top:16px"><h2>Version history</h2><table><tr><th>Version</th><th>Status</th><th>Proposed</th><th>Reason</th><th>Approvals</th></tr>
+      ${o.history.map(h => `<tr><td>${h.version}</td><td><span class="rag ${{active: "g", rejected: "r", proposed: "a"}[h.status] || ""}">${esc(h.status)}</span></td>
+        <td>${esc(h.proposed_by)} · ${fmtDate(h.proposed_at)}</td><td>${esc(h.reason)}${h.rejected_reason ? `<span class="sub">rejected: ${esc(h.rejected_reason)}</span>` : ""}</td>
+        <td>${(h.approvals || []).map(a => `${esc(a.role)}: ${esc(a.by)}`).join(", ") || "—"}</td></tr>`).join("") || '<tr><td colspan="5" class="empty">No versions yet</td></tr>'}</table></div>`;
+  const collect = () => ({due_soon_days: +$("#dsd").value, stages: Object.fromEntries([...v.querySelectorAll("[data-stage]")].map(p => [p.dataset.stage,
+    {label: p.querySelector(".lbl").value, target_days: +p.querySelector(".days").value, approver_group: p.querySelector(".grp").value,
+     checks: Object.fromEntries([...p.querySelectorAll("[data-check]")].map(x => [x.dataset.check, x.value]))}]))});
+  const who = () => { const u = (prompt("Your name or role (recorded in the audit log):", ME.username || localStorage.pioneerUser || "") || "").trim(); if (u) localStorage.pioneerUser = u; return u; };
+  const run = async (url, body) => { try { await post(url, body); viewWorkflowConfig(v); } catch (e) { $("#cfgMsg").innerHTML = `<div class="banner wait">✗ ${esc(e.message)}</div>`; window.scrollTo(0, 0); } };
+  const su = $("#setup"); if (su) su.onclick = () => { const u = who(); if (u) run("/api/workflow/config/setup", {user: u, definition: collect()}); };
+  const pr = $("#propose"); if (pr) pr.onclick = () => { if (!$("#why").value.trim()) { $("#why").focus(); return; } const u = who(); if (u) run("/api/workflow/config/propose", {user: u, definition: collect(), reason: $("#why").value}); };
+  v.querySelectorAll("[data-approve]").forEach(b => b.onclick = () => { const u = who(); if (!u) return; const cm = prompt(`Comment (optional) for your approval as ${b.dataset.approve}:`) || "";
+    run(`/api/workflow/changes/${prop.version}/approve`, {user: u, role: b.dataset.approve, comment: cm}); });
+  const rj = $("#rej"); if (rj) rj.onclick = () => { const why = prompt("Why is the change rejected?"); if (!why) return; const u = who(); if (u) run(`/api/workflow/changes/${prop.version}/reject`, {user: u, reason: why}); };
+}
+
 // ------------------------------------------------------------------ bid workflow for one request
 async function viewRfq(v) {
   const id = decodeURIComponent(location.hash.split("/")[1] || "");
-  const w = await api(`/api/opportunities/${encodeURIComponent(id)}/workflow`), cur = w.stages.find(x => x.state === "current" || x.state === "stopped");
+  const w = await api(`/api/opportunities/${encodeURIComponent(id)}/workflow`);
+  const enc = encodeURIComponent(id), cur = w.stages.find(x => x.state === "current" || x.state === "stopped");
   const who = () => { const u = (prompt("Your name or role (recorded in the audit log):", ME.username || localStorage.pioneerUser || "") || "").trim(); if (u) localStorage.pioneerUser = u; return u; };
-  const act = async (path, body) => { try { await post(`/api/opportunities/${encodeURIComponent(id)}/${path}`, body); viewRfq(v); loadAlerts(); }
-                                      catch (e) { $("#wfMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(e.message)}</p>`; window.scrollTo(0, 0); } };
-  const stepper = w.stages.map(x => `<div class="st ${x.state}"><b>${esc(x.label)}</b>
-      ${x.approval ? `<small>${esc(x.approval.by)} · ${fmtDate(x.approval.at)}</small>` : x.state === "current" ? `<small>since ${fmtDate(x.entered_at)}</small>
-        ${x.due_by ? `<small class="${x.overdue ? "late" : ""}">target ${x.target_days} day(s)${x.overdue ? " · overdue" : ` · by ${fmtDate(x.due_by)}`}</small>` : ""}` : x.target_days ? `<small>target ${x.target_days} day(s)</small>` : ""}</div>`).join("");
-  const checks = w.checks.map(c => `<li class="${c.ok ? "ok" : c.warning ? "warn" : "no"}"><span class="i">${c.ok ? "✓" : c.warning ? "!" : "✗"}</span><div>${esc(c.text)}${c.detail ? `<small>${esc(c.detail)}</small>` : ""}</div></li>`).join("");
+  const msg = (t, bad) => { $("#wfMsg").innerHTML = `<div class="banner ${bad ? "wait" : "ok"}">${bad ? "✗ " : "✓ "}${esc(t)}</div>`; if (bad) window.scrollTo(0, 0); };
+  const act = async (path, body, done) => { try { await post(`/api/opportunities/${enc}/${path}`, body); await viewRfq(v); loadAlerts(); if (done) msg(done); }
+                                            catch (e) { msg(e.message, true); } };
+  const left = h => h == null ? "" : h < 0 ? `<span style="color:var(--r);font-weight:600">overdue by ${fmtDur(-h)}</span>` : `${fmtDur(h)} left`;
+  // progress line
+  const prog = `<div class="prog">${w.stages.map((x, i) => `<div class="pstep ${x.state}"><span class="dot">${x.state === "done" ? "✓" : x.state === "stopped" ? "✕" : i}</span>
+      <b>${esc(x.label.replace(/^\d\.\s*/, ""))}</b><small>${x.approval ? `${esc(x.approval.by)}, ${shortDate(x.approval.at)}` : x.state === "current" ? (x.overdue ? "overdue" : "now") : x.target_days ? `${x.target_days} day(s)` : ""}</small></div>`).join("")}</div>`;
+  // the inline forms behind each check
+  const forms = {
+    dispositions: () => '<a href="#reqs" onclick="document.getElementById(\'reqs\').scrollIntoView({behavior:\'smooth\'});return false">Go to the requirements below ↓</a>',
+    load: () => '<a href="#config">Open Configuration → Load data</a>',
+    work_card: () => w.work_cards && w.work_cards.length ? `<div class="row"><select id="wcSel" style="flex:1">${w.work_cards.map(c => `<option value="${esc(c.work_card_id)}">${esc(c.work_card_id)} · ${esc(c.part_family || "")} ${esc(c.description || "")}</option>`).join("")}</select><button data-do="wc">Copy into the process plan</button></div>` : "No work cards loaded yet: load them in Configuration → Load data.",
+    delivery: () => `<div class="row"><input type="date" id="dlDate"><input id="dlWhy" style="flex:1" placeholder="What drives the date, e.g. forging lead time 77 days"><button data-do="dl">Save delivery commitment</button></div>`,
+    costs: () => `<div class="row"><select id="cCat">${w.settings.cost_categories.map(x => `<option>${esc(x)}</option>`).join("")}</select><input id="cAmt" type="number" min="0" step="0.01" placeholder="Amount (USD)" style="width:140px">
+      <select id="cBasis"><option value="hours x rate">hours × rate</option><option value="qty x unit cost">qty × unit cost</option><option value="quote">supplier quote</option></select><input id="cNote" placeholder="Based on (rate, quote …)" style="flex:1"><button data-do="cost">Add cost</button></div>`,
+    price: () => `<div class="row"><input id="pTot" type="number" min="0" step="0.01" placeholder="Total price" style="width:140px"><input id="pFirst" type="number" min="0" step="0.01" placeholder="First unit" style="width:120px">
+      <input id="pAdd" type="number" min="0" step="0.01" placeholder="Additional units" style="width:140px"><input id="pMargin" type="number" step="0.1" placeholder="Margin %" style="width:100px"><button data-do="price">Save price</button></div>`};
+  const shown = new Set();
+  const checkRows = w.checks.map(c => { const f = !c.ok && c.action && !shown.has(c.action) && forms[c.action]; if (f) shown.add(c.action);
+    return `<li class="${c.ok ? "ok" : c.warning ? "warn" : "no"}"><span class="i">${c.ok ? "✓" : c.warning ? "!" : "✗"}</span><div style="flex:1">${esc(c.text)}
+      ${c.mode === "advisory" ? '<span class="tag" style="margin-left:6px">advisory</span>' : ""}<small>${esc(c.ok ? c.detail : (c.detail || c.help))}</small>${f ? `<div class="fix">${f()}</div>` : ""}</div></li>`; }).join("");
   const reqs = w.requirements;
-  const reqTable = reqs && reqs.length ? `<div class="panel"><h2>Requirements · capabilities met, possible, needed</h2>
-      <p style="color:var(--ink2);font-size:13px;margin-top:0">${["in-house", "qualified subcontract", "clarification", "unavailable"].map(d => `${reqs.filter(r => r.disposition === d).length} ${d}`).join(" · ")} · ${reqs.filter(r => !r.disposition).length} not decided. An unavailable or open-clarification mandatory requirement blocks the Review approval, whatever the match score.</p>
-      <table><tr><th>Ref</th><th>Requirement</th><th>Mandatory</th><th>Disposition</th><th>Reason / evidence</th></tr>
-      ${reqs.map(r => `<tr><td style="white-space:nowrap">${esc(r.ref)}<span class="sub">${esc(r.category || "")}</span></td><td class="long">${esc(r.text)}</td><td>${r.mandatory ? "yes" : "no"}</td>
-        <td><select data-req="${esc(r.requirement_id)}"><option value="">—</option>${w.settings.dispositions.map(d => `<option ${r.disposition === d ? "selected" : ""}>${d}</option>`).join("")}</select></td>
-        <td><input data-why="${esc(r.requirement_id)}" value="${esc(r.reason || r.evidence || "").replace("—", "")}" placeholder="reason or evidence" style="width:100%"></td></tr>`).join("")}</table>
-      <p><button id="saveDisp">Save dispositions</button></p></div>` : "";
-  v.innerHTML = `<div class="titlebar"><h1>${esc(w.title || id)}</h1><div class="mono">${esc(id)} · due ${fmtDate(w.due_at, w.due_time_zone)} · ${ragPill(w.status)} · ${esc(w.classification)}</div></div>
-    <div id="wfMsg"></div><div class="stepper">${stepper}</div>
+  const reqTable = reqs && reqs.length ? `<div class="panel" id="reqs"><h2>Requirements · capabilities met, possible, needed</h2>
+      <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:12px">${[["in-house", "Met in-house", "g"], ["qualified subcontract", "Qualified subcontract", "g"], ["clarification", "Clarification", "a"], ["unavailable", "Unavailable", "r"], [null, "Not decided", ""]].map(([d, l, k]) =>
+        `<div class="stat"><div class="l">${l}</div><div class="v" style="${k ? `color:var(--${k})` : ""}">${reqs.filter(r => r.disposition === d || (!d && !r.disposition)).length}</div></div>`).join("")}</div>
+      <table><tr><th>Ref</th><th>Requirement</th><th>Disposition</th><th>Reason / evidence</th></tr>
+      ${reqs.map(r => `<tr><td style="white-space:nowrap">${esc(r.ref)}<span class="sub">${esc(r.category || "")}${r.mandatory ? "" : " · optional"}</span></td><td class="long">${esc(r.text)}</td>
+        <td><select data-req="${esc(r.requirement_id)}"><option value="">— choose —</option>${w.settings.dispositions.map(d => `<option ${r.disposition === d ? "selected" : ""}>${d}</option>`).join("")}</select></td>
+        <td><input data-why="${esc(r.requirement_id)}" value="${esc(r.reason || r.evidence || "").replace("—", "")}" placeholder="needed for clarification / unavailable" style="width:100%"></td></tr>`).join("")}</table>
+      <div class="row" style="margin-top:12px"><button id="allIn" class="plain">Set undecided to in-house</button><button id="saveDisp">Save dispositions</button></div></div>` : "";
+  const step = w.step;
+  v.innerHTML = `<p class="mono" style="margin:0 0 6px"><a href="#bids">← Bid Management</a></p>
+    <div class="titlebar"><h1>${esc(w.title || id)}</h1><div class="mono">${esc(id)} · due ${fmtDate(w.due_at, w.due_time_zone)} · ${ragPill(w.status)} · ${esc(w.classification)}</div></div>
+    <div id="wfMsg"></div>${prog}
     <div class="wfgrid"><div>
-      ${w.no_bid ? `<div class="panel" style="border-color:var(--r)"><h2>No Bid</h2><p><b>${esc(w.no_bid.reason_code)}</b>: ${esc(w.no_bid.reason)}<br><small>by ${esc(w.no_bid.by)}, ${fmtDate(w.no_bid.at)}, at ${esc(w.no_bid.at_stage)}</small></p></div>`
-      : w.stage === "Submitted" ? `<div class="panel"><h2>Submitted</h2><p>Every stage is approved. Submission tracking and the bid package come next (Phase 2).</p></div>`
-      : `<div class="panel"><h2>${esc(cur ? cur.label : w.stage)} · before approving</h2><ul class="checks">${checks}</ul>
-          <div class="row"><input id="cmt" placeholder="Comment (optional)" style="flex:1"><button id="ok" ${w.can_approve ? "" : "disabled"}>Approve and move on</button></div>
-          <div class="row" style="margin-top:12px">${w.can_return_to.length ? `<select id="back">${w.can_return_to.map(s2 => `<option value="${s2}">${esc(w.stages.find(x => x.stage === s2).label)}</option>`).join("")}</select><button class="plain" id="ret">Return to stage…</button>` : ""}
-            <span style="flex:1"></span><select id="nbr">${w.settings.no_bid_reasons.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="danger" id="nb">No Bid…</button></div></div>`}
+      ${w.no_bid ? `<div class="panel" style="border-color:var(--r)"><h2>Closed as No Bid</h2><p><b>${esc(w.no_bid.reason_code)}</b>: ${esc(w.no_bid.reason)}<br><small>by ${esc(w.no_bid.by)}, ${fmtDate(w.no_bid.at)}, at ${esc(w.no_bid.at_stage)}</small></p></div>`
+      : w.stage === "Submitted" ? `<div class="panel"><h2>Bid approved and submitted</h2><p>Every step is approved. Submission tracking and the bid package come next.</p></div>`
+      : `<div class="panel stepcard"><div class="mono">Step ${step.number} of ${step.of}</div><h2 class="big">${esc(step.label)}</h2>
+          <p class="meta">Approved by: <b>${esc(step.approver_group || "anyone on the RFQ team")}</b>${w.may_approve ? "" : ' <span class="tag critical">not you</span>'} · ${left(step.hours_left)}</p>
+          <h3 class="sub2">Before you approve</h3><ul class="checks">${checkRows}</ul>
+          <div class="row"><input id="cmt" placeholder="Comment for the record (optional)" style="flex:1">
+            <button id="ok" class="bigbtn" ${w.can_approve && w.may_approve ? "" : "disabled"}>${w.can_approve ? `Approve and move to ${esc((w.stages[w.stages.indexOf(cur) + 1] || {}).label || "next")} →` : `Resolve ${w.blocking.length} item${w.blocking.length === 1 ? "" : "s"} to approve`}</button></div>
+          <details class="more"><summary>Other actions: send back, No Bid</summary><div class="row" style="margin-top:10px">
+            ${w.can_return_to.length ? `<select id="back">${w.can_return_to.map(s2 => `<option value="${s2}">Send back to ${esc(w.stages.find(x => x.stage === s2).label)}</option>`).join("")}</select><button class="plain" id="ret">Send back…</button>` : ""}
+            <span style="flex:1"></span><select id="nbr">${w.settings.no_bid_reasons.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="danger" id="nb">No Bid…</button></div></details></div>`}
       ${reqTable}
     </div><div>
       <div class="panel"><h2>Journal</h2><textarea id="jt" rows="3" style="width:100%" placeholder="Notes for the team"></textarea>
         <label style="display:flex;gap:8px;font-size:13px;margin:8px 0"><input type="checkbox" id="jc"> I certify this entry contains no classified information</label>
         <button class="plain" id="jadd">Add to journal</button><div id="jlist" style="margin-top:10px"></div></div>
-      <div class="panel"><h2>History</h2><ul class="hist">${w.history.map(h => `<li><b>${esc(h.action.replace("_", " "))}</b> ${esc(h.stage || h.to_stage || "")}${h.next_stage ? " → " + esc(h.next_stage) : ""} · ${esc(h.user)}
-          <small>${fmtDate(h.at)}${h.reason ? " · " + esc(h.reason) : ""}${h.comment ? " · " + esc(h.comment) : ""}${h.reason_code ? " · " + esc(h.reason_code) : ""}${h.refs ? " · " + esc(h.refs.join(", ")) : ""}</small></li>`).join("") || '<li class="empty">Nothing yet</li>'}</ul></div>
+      <div class="panel"><h2>History</h2><ul class="hist">${w.history.map(h => `<li><b>${esc(h.action.replaceAll("_", " "))}</b> ${esc(h.stage || h.to_stage || "")}${h.next_stage ? " → " + esc(h.next_stage) : ""} · ${esc(h.user)}
+          <small>${fmtDate(h.at)}${h.reason ? " · " + esc(h.reason) : ""}${h.comment ? " · " + esc(h.comment) : ""}${h.reason_code ? " · " + esc(h.reason_code) : ""}${h.refs ? " · " + esc(h.refs.join(", ")) : ""}${h.work_card_id ? " · " + esc(h.work_card_id) : ""}${h.total_price != null ? " · total " + num(h.total_price, 2) : ""}${h.amount != null ? " · " + num(h.amount, 2) : ""}${h.date ? " · " + esc(h.date) : ""}</small></li>`).join("") || '<li class="empty">Nothing yet</li>'}</ul></div>
     </div></div>`;
-  const ok = $("#ok"); if (ok) ok.onclick = () => { const u = who(); if (u) act("approve", {user: u, comment: $("#cmt").value}); };
-  const ret = $("#ret"); if (ret) ret.onclick = () => { const r2 = prompt("Why is it going back?"); if (!r2) return; const u = who(); if (u) act("return", {user: u, to_stage: $("#back").value, reason: r2}); };
-  const nb = $("#nb"); if (nb) nb.onclick = () => { const r2 = prompt(`No Bid (${$("#nbr").value}): explain the decision`); if (!r2) return; const u = who(); if (u) act("no-bid", {user: u, reason_code: $("#nbr").value, reason: r2}); };
-  const sd = $("#saveDisp"); if (sd) sd.onclick = () => {
+  const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
+  on("#ok", () => { const u = who(); if (u) act("approve", {user: u, comment: $("#cmt").value}, `${step.label} approved`); });
+  on("#ret", () => { const r2 = prompt("Why is it going back?"); if (!r2) return; const u = who(); if (u) act("return", {user: u, to_stage: $("#back").value, reason: r2}, "Sent back"); });
+  on("#nb", () => { const r2 = prompt(`No Bid (${$("#nbr").value}): explain the decision`); if (!r2) return; const u = who(); if (u) act("no-bid", {user: u, reason_code: $("#nbr").value, reason: r2}); });
+  v.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { const u = who(); if (!u) return; const d = b.dataset.do;
+    if (d === "wc") act("process-plan", {user: u, work_card_id: $("#wcSel").value}, "Work card copied into the process plan");
+    if (d === "dl") act("delivery", {user: u, date: $("#dlDate").value, constraint: $("#dlWhy").value}, "Delivery commitment saved");
+    if (d === "cost") act("costs", {user: u, category: $("#cCat").value, amount: $("#cAmt").value, basis: $("#cBasis").value, note: $("#cNote").value}, "Cost added");
+    if (d === "price") act("price", {user: u, total_price: $("#pTot").value, first_unit_price: $("#pFirst").value, additional_unit_price: $("#pAdd").value, margin_pct: $("#pMargin").value}, "Price saved"); });
+  on("#allIn", () => v.querySelectorAll("[data-req]").forEach(x => { if (!x.value) x.value = "in-house"; }));
+  on("#saveDisp", () => {
     const items = [...v.querySelectorAll("[data-req]")].filter(x => x.value).map(x => { const why = v.querySelector(`[data-why="${CSS.escape(x.dataset.req)}"]`).value.trim();
       return {requirement_id: x.dataset.req, disposition: x.value, reason: why, evidence: why}; });
-    const u = who(); if (u) act("dispositions", {user: u, items}); };
-  const jl = async () => { const j = await api(`/api/opportunities/${encodeURIComponent(id)}/journal`).catch(() => []);
+    const u = who(); if (u) act("dispositions", {user: u, items}, `${items.length} disposition(s) saved`); });
+  const jl = async () => { const j = await api(`/api/opportunities/${enc}/journal`).catch(() => []);
     $("#jlist").innerHTML = j.map(e => `<p style="font-size:13px;margin:8px 0"><b>${esc(e.author)}</b> <small style="color:var(--muted)">${fmtDate(e.entry_at)}</small><br>${esc(e.entry_text)}</p>`).join(""); };
   jl();
   $("#jadd").onclick = async () => { const u = who(); if (!u) return;
-    try { await post(`/api/opportunities/${encodeURIComponent(id)}/journal`, {user: u, text: $("#jt").value, certified_no_classified: $("#jc").checked}); $("#jt").value = ""; $("#jc").checked = false; jl(); }
-    catch (e) { $("#wfMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(e.message)}</p>`; } };
+    try { await post(`/api/opportunities/${enc}/journal`, {user: u, text: $("#jt").value, certified_no_classified: $("#jc").checked}); $("#jt").value = ""; $("#jc").checked = false; jl(); }
+    catch (e) { msg(e.message, true); } };
 }
 
 // ------------------------------------------------------------------ data browser (generic data API)
@@ -360,8 +455,12 @@ async function showOpenings(v) {
 }
 
 // ------------------------------------------------------------------ configuration: load files with classification and scope
+const cfgTabs = on => `<div class="tabsbar">${[["#config", "Load data"], ["#config/workflow", "Bid workflow"]].map(([h, l]) =>
+  `<a href="${h}" class="${on === h ? "on" : ""}">${l}</a>`).join("")}</div>`;
+
 async function viewConfig(v) {
-  v.innerHTML = head("Load data", "Load Data", "Every file is hashed and kept in the object store; tables are profiled, mapped and governed (Bronze → Silver → Gold).") +
+  if ((location.hash.split("/")[1] || "") === "workflow") return viewWorkflowConfig(v);
+  v.innerHTML = head("Configuration", "Configuration", "Load data, and set up how a bid moves through the facility.") + cfgTabs("#config") +
     `<div class="panel"><h2 class="mono">Load files · Excel, CSV, JSON, PDF, text</h2>
       <div class="row"><input type="file" id="files" multiple aria-label="Files to load"><input id="uname" placeholder="Your name or role" aria-label="Your name or role">
         <select id="cls" aria-label="Classification">${LEVELS.map(c => `<option ${c === "Internal" ? "selected" : ""}>${c}</option>`).join("")}</select></div>

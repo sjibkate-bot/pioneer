@@ -56,7 +56,11 @@ WRITES = {
     ("POST", "/api/governance/products/{pid}/certify"), ("POST", "/api/governance/quarantine/{qid}/close"),
     ("POST", "/api/governance/decisions/{did}/{action}"), ("POST", "/api/alerts/{key}/{action}"),
     ("POST", "/api/sourcing-events/{event_id}/open"),      # the audited opening itself: tested below
-    ("PUT", "/api/admin/workflow-settings"), ("POST", "/api/opportunities/{opportunity_id}/approve"),
+    ("POST", "/api/workflow/config/setup"), ("POST", "/api/workflow/config/propose"),
+    ("POST", "/api/workflow/changes/{version}/approve"), ("POST", "/api/workflow/changes/{version}/reject"),
+    ("POST", "/api/opportunities/{opportunity_id}/process-plan"), ("POST", "/api/opportunities/{opportunity_id}/delivery"),
+    ("POST", "/api/opportunities/{opportunity_id}/costs"), ("POST", "/api/opportunities/{opportunity_id}/price"),
+    ("POST", "/api/opportunities/{opportunity_id}/approve"),
     ("POST", "/api/opportunities/{opportunity_id}/return"), ("POST", "/api/opportunities/{opportunity_id}/no-bid"),
     ("POST", "/api/opportunities/{opportunity_id}/dispositions"), ("POST", "/api/opportunities/{opportunity_id}/journal"),
 }

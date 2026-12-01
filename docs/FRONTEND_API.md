@@ -266,7 +266,24 @@ Stages: `New` (Received) → `Review` → `Engineering` → `Production` → `Fi
 | `POST /api/opportunities/{id}/no-bid` | `{user, reason_code, reason}`; codes in `settings.no_bid_reasons` |
 | `POST /api/opportunities/{id}/dispositions` | `{user, items: [{requirement_id, disposition, reason?, evidence?}]}`; `unavailable` and `clarification` need a reason |
 | `GET` / `POST /api/opportunities/{id}/journal` | `{user, text, certified_no_classified: true}`; append-only |
-| `GET /api/workflow/settings` · `PUT /api/admin/workflow-settings` | Process timer: `target_days` per stage, `due_soon_days` |
+| `GET /api/workflow/settings` | The definition in force as the workflow uses it: labels, `target_days`, `approver_groups`, `check_modes`, `due_soon_days`, no-bid reasons, dispositions, cost categories |
+| `POST /api/opportunities/{id}/process-plan` | Engineering: `{user, work_card_id}` copies a work card's operations into the plan (labour = run × crew) |
+| `POST /api/opportunities/{id}/delivery` | Production: `{user, date, constraint}` |
+| `POST /api/opportunities/{id}/costs` · `/price` | Finance: `{user, category, amount, basis?, note?}` · `{user, total_price, first_unit_price?, additional_unit_price?, quantity?, margin_pct?}` |
+
+The view also carries `step {number, of, label, approver_group, hours_left}`, `blocking[]` (required checks not met), `may_approve` (the user is in the stage's approver group), and per check `id`, `mode` (required / advisory), `help` and `action` (which inline form fixes it: `dispositions`, `work_card`, `delivery`, `costs`, `price`, `load`).
+
+### Workflow configuration (set up once; changes need a Manager and a Director)
+
+| Call | |
+|---|---|
+| `GET /api/workflow/config` | `{configured, active {version, definition, approvals, activated_at}, proposal, changes[], history[], checks (library), stages, modes, groups, approver_roles}` |
+| `POST /api/workflow/config/setup` | Configuration module. `{user, definition}`: the one-time setup, in force at once; `422` once set up |
+| `POST /api/workflow/config/propose` | Configuration module. `{user, definition, reason}`: one open proposal at a time; `changes` lists what it changes |
+| `POST /api/workflow/changes/{version}/approve` | `{user, role: Manager | Director, comment?}`. With sign-in on the account must be in the `Managers` / `Directors` group; the proposer can't approve; two different people. In force when both have approved. |
+| `POST /api/workflow/changes/{version}/reject` | `{user, reason}`, by a Manager or a Director |
+
+A definition: `{due_soon_days, stages: {New | Review | Engineering | Production | Finance | Bid Approval: {label, target_days, approver_group, checks: {check_id: required | advisory | off}}}}`.
 
 Checks per stage: Received (due date; RFQ and lines loaded), Review (every mandatory requirement has a disposition, none unavailable or in open clarification), Engineering (a process plan), Production (delivery commitment and its driving constraint), Finance (every cost has an amount; prices exist), Bid Approval (named approver). The opportunity's `stage` and `status` (on time / due soon / late / late start, from the due date and the stage timers) are kept up to date on its record. Stages over target, RFQs due soon and RFQs past due appear in the Alert Center as **Bid deadlines**, only for people who may read that RFQ.
 

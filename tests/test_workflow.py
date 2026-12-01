@@ -139,10 +139,7 @@ def test_process_timer_raises_alerts_and_sets_the_status():
     alerts._cache.clear()
     assert wf()["status"] == "late"
     assert any(a["level"] == "critical" for a in c.get("/api/alerts").json()["items"] if a["category"] == "Bid deadlines")
-    # the timer is a setting
-    s = c.put("/api/admin/workflow-settings", json={"target_days": {"Review": 10}}).json()
-    assert s["target_days"]["Review"] == 10
-    assert c.put("/api/admin/workflow-settings", json={"target_days": {"Review": -1}}).status_code == 422
+
 
 
 def test_deadline_alerts_follow_need_to_know():

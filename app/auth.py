@@ -48,6 +48,8 @@ DEFAULT_GROUPS = [
     ("Sourcing team", "Sourcing events, supplier bids, evaluation and award", ["buy", "ai"]),
     ("Data stewards", "Load, map, publish and govern data", ["configuration", "governance"]),
     ("Viewers", "Read the bid and sourcing screens", ["sell", "buy", "governance"]),
+    ("Managers", "Approve changes to the bid workflow (with a Director)", ["sell", "buy", "governance"]),
+    ("Directors", "Approve changes to the bid workflow (with a Manager)", ["sell", "buy", "governance"]),
 ]
 DEFAULT_CLEARANCES = ["Public", "Internal"]
 ATTRIBUTES = ("clearances", "us_person", "cui_trained", "org_wide", "facilities")
@@ -436,7 +438,9 @@ def sign_in_log(limit: int = 200) -> list[dict]:
 OPEN_PATHS = ("/login", "/request-access", "/reset-passcode", "/api/auth/", "/api/health", "/favicon")
 API_MODULE = [  # (prefix, module, methods or None for all)
     ("/api/admin", "admin", None), ("/api/alerts", None, None),
-    ("/api/sourcing-events", "buy", None), ("/api/opportunities", "sell", None), ("/api/workflow", "sell", None), ("/api/governance", "governance", None), ("/api/audit", "governance", None), ("/api/ai/calls", "governance", None),
+    ("/api/sourcing-events", "buy", None), ("/api/opportunities", "sell", None),
+    ("/api/workflow/config/setup", "configuration", None), ("/api/workflow/config/propose", "configuration", None),
+    ("/api/workflow/changes", None, None), ("/api/workflow/config", None, None), ("/api/workflow", "sell", None), ("/api/governance", "governance", None), ("/api/audit", "governance", None), ("/api/ai/calls", "governance", None),
     ("/api/ask", "ai", None), ("/api/ingest", "configuration", None),
     ("/api/batches", "configuration", None), ("/api/objects", "configuration", None), ("/api/profiles", "configuration", None),
     ("/api/data", "configuration", None), ("/api/packs", "configuration", None),

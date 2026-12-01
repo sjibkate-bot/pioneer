@@ -760,11 +760,80 @@ def workflow_settings():
     return workflow.settings()
 
 
-@app.put("/api/admin/workflow-settings")
-def workflow_settings_set(body: dict = Body(...)):
-    """Admin. {target_days: {stage: days}, due_soon_days}"""
+def _cfg(fn, *a):
+    try:
+        return fn(*a)
+    except KeyError:
+        raise HTTPException(404, "Unknown workflow version (or not waiting for approval)")
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@app.get("/api/workflow/config")
+def workflow_config_get():
+    """The workflow definition in force, a change waiting for approval (with what it changes), the version history,
+    and the check library."""
+    from . import workflow_config
+    return workflow_config.overview()
+
+
+@app.post("/api/workflow/config/setup")
+def workflow_config_setup(body: dict = Body(...)):
+    """One-time setup (configuration module): {user, definition}. Active at once; refused once set up."""
+    from . import workflow_config
+    return _cfg(workflow_config.setup, body.get("definition") or {}, body.get("user") or "")
+
+
+@app.post("/api/workflow/config/propose")
+def workflow_config_propose(body: dict = Body(...)):
+    """A change after setup (configuration module): {user, definition, reason}. Waits for a Manager and a Director."""
+    from . import workflow_config
+    return _cfg(workflow_config.propose, body.get("definition") or {}, body.get("user") or "", body.get("reason") or "")
+
+
+@app.post("/api/workflow/changes/{version}/approve")
+def workflow_config_approve(version: int, body: dict = Body(...)):
+    """{user, role: Manager | Director, comment?}. With sign-in on, the account must be in the Managers / Directors group;
+    the proposer cannot approve, and the two approvers must be different people. Active once both have approved."""
+    from . import workflow_config
+    return _cfg(workflow_config.approve, version, body.get("role") or "", body.get("user") or "", body.get("comment") or "")
+
+
+@app.post("/api/workflow/changes/{version}/reject")
+def workflow_config_reject(version: int, body: dict = Body(...)):
+    """{user, reason}. A Manager or a Director."""
+    from . import workflow_config
+    return _cfg(workflow_config.reject, version, body.get("user") or "", body.get("reason") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/process-plan")
+def opportunity_process_plan(opportunity_id: str, body: dict = Body(...)):
+    """Engineering: copy a work card into the process plan. body: {user, work_card_id}."""
     from . import workflow
-    return _auth_call(workflow.set_settings, body, _admin())
+    return _wf(workflow.copy_work_card, opportunity_id, body.get("work_card_id") or "", body.get("user") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/delivery")
+def opportunity_delivery(opportunity_id: str, body: dict = Body(...)):
+    """Production: body {user, date, constraint}."""
+    from . import workflow
+    return _wf(workflow.set_delivery, opportunity_id, body.get("date") or "", body.get("constraint") or "", body.get("user") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/costs")
+def opportunity_costs(opportunity_id: str, body: dict = Body(...)):
+    """Finance: body {user, category, amount, basis?, recurring?, note?}."""
+    from . import workflow
+    return _wf(workflow.add_cost, opportunity_id, body.get("category") or "", body.get("amount"), body.get("basis") or "",
+               body.get("note") or "", body.get("user") or "", body.get("recurring") or "recurring")
+
+
+@app.post("/api/opportunities/{opportunity_id}/price")
+def opportunity_price(opportunity_id: str, body: dict = Body(...)):
+    """Finance: body {user, total_price, first_unit_price?, additional_unit_price?, quantity?, margin_pct?}."""
+    from . import workflow
+    return _wf(workflow.set_price, opportunity_id, body.get("total_price"), body.get("first_unit_price"), body.get("additional_unit_price"),
+               body.get("quantity"), body.get("margin_pct"), body.get("user") or "")
 
 
 @app.get("/api/opportunities/{opportunity_id}/workflow")
