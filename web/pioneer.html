@@ -62,6 +62,18 @@ dialog::backdrop { background:rgba(16,24,40,.45) } dialog h2 { margin:0 0 10px; 
 dialog input { width:100% } dialog ul { margin:6px 0; padding-left:18px; color:var(--ink2) }
 button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:#fff; color:var(--ink); border-color:#cfd6de }
 button:disabled { opacity:.45; cursor:not-allowed }
+/* Bid workflow */
+.stepper { display:flex; gap:0; margin:6px 0 18px; overflow-x:auto } .stepper .st { flex:1; min-width:130px; position:relative; padding:12px 14px 12px 22px; background:#fff; border:1px solid var(--line); margin-right:-1px; font-size:13px }
+.stepper .st:first-child { border-radius:10px 0 0 10px } .stepper .st:last-child { border-radius:0 10px 10px 0 }
+.stepper .st b { display:block; font-size:14px; font-weight:600; margin-bottom:2px } .stepper .st small { color:var(--muted); display:block }
+.stepper .st.done { background:var(--g-soft) } .stepper .st.done b::before { content:"✓ "; color:var(--g) }
+.stepper .st.current { background:var(--accent-soft); border-color:var(--accent); z-index:1 } .stepper .st.current b { color:var(--accent) }
+.stepper .st.stopped { background:var(--r-soft) } .stepper .st .late { color:var(--r); font-weight:600 }
+.checks { list-style:none; padding:0; margin:0 0 14px } .checks li { padding:8px 0; border-bottom:1px solid #eef1f4; display:flex; gap:10px }
+.checks .i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; flex:none; font-size:12px; font-weight:700 }
+.checks .ok .i { background:var(--g-soft); color:var(--g) } .checks .no .i { background:var(--r-soft); color:var(--r) } .checks .warn .i { background:var(--a-soft); color:var(--a) }
+.checks small { display:block; color:var(--muted) } .wfgrid { display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start } @media (max-width:1000px) { .wfgrid { grid-template-columns:1fr } }
+.hist { list-style:none; padding:0; margin:0; font-size:13px } .hist li { padding:8px 0; border-bottom:1px solid #eef1f4 } .hist small { color:var(--muted) }
 /* Bid Management dashboard */
 .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:18px } @media (max-width:900px) { .kpis { grid-template-columns:repeat(2,1fr) } }
 .kpi { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 20px; cursor:pointer; text-align:left; color:var(--ink) }
@@ -241,8 +253,59 @@ async function showRfq(o) {
       ${o.lines.map(l => `<tr><td>${esc(l.line_number)}</td><td>${esc(l.part_number)}<span class="sub">${esc(l.nsn || "")}</span></td><td>${esc(l.description)}</td><td class="n">${num(l.quantity, 0)} ${esc(l.uom || "")}</td><td>${esc(l.delivery_schedule)}</td></tr>`).join("")}</table>` : '<p class="empty">No lines loaded.</p>'}</div>
     <div class="panel"><h2>Technical requirements</h2><p>${reqs.total ? `${reqs.total} requirement(s) you may see. <a href="#data?entity=requirement">Open them</a>` : "None loaded for this RFQ, or none you may see (technical data is often CUI: it needs a CUI clearance and CUI training)."}</p></div>
     ${journal.rows && journal.rows.length ? `<div class="panel"><h2>Journal</h2>${journal.rows.map(j => `<p><b>${esc(j.author)}</b> · ${fmtDate(j.entry_at)}<br>${esc(j.entry_text)}</p>`).join("")}</div>` : ""}
-    <p style="color:var(--muted);font-size:12px">The bid workspace (Review, Engineering, Production, Finance, Create Bid) comes in Phase 2.</p>`;
+    <p><a href="#rfq/${encodeURIComponent(o.opportunity_id)}"><button>Open the bid workflow →</button></a></p>`;
   $("#drawer").classList.add("open");
+}
+
+// ------------------------------------------------------------------ bid workflow for one request
+async function viewRfq(v) {
+  const id = decodeURIComponent(location.hash.split("/")[1] || "");
+  const w = await api(`/api/opportunities/${encodeURIComponent(id)}/workflow`), cur = w.stages.find(x => x.state === "current" || x.state === "stopped");
+  const who = () => { const u = (prompt("Your name or role (recorded in the audit log):", ME.username || localStorage.pioneerUser || "") || "").trim(); if (u) localStorage.pioneerUser = u; return u; };
+  const act = async (path, body) => { try { await post(`/api/opportunities/${encodeURIComponent(id)}/${path}`, body); viewRfq(v); loadAlerts(); }
+                                      catch (e) { $("#wfMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(e.message)}</p>`; window.scrollTo(0, 0); } };
+  const stepper = w.stages.map(x => `<div class="st ${x.state}"><b>${esc(x.label)}</b>
+      ${x.approval ? `<small>${esc(x.approval.by)} · ${fmtDate(x.approval.at)}</small>` : x.state === "current" ? `<small>since ${fmtDate(x.entered_at)}</small>
+        ${x.due_by ? `<small class="${x.overdue ? "late" : ""}">target ${x.target_days} day(s)${x.overdue ? " · overdue" : ` · by ${fmtDate(x.due_by)}`}</small>` : ""}` : x.target_days ? `<small>target ${x.target_days} day(s)</small>` : ""}</div>`).join("");
+  const checks = w.checks.map(c => `<li class="${c.ok ? "ok" : c.warning ? "warn" : "no"}"><span class="i">${c.ok ? "✓" : c.warning ? "!" : "✗"}</span><div>${esc(c.text)}${c.detail ? `<small>${esc(c.detail)}</small>` : ""}</div></li>`).join("");
+  const reqs = w.requirements;
+  const reqTable = reqs && reqs.length ? `<div class="panel"><h2>Requirements · capabilities met, possible, needed</h2>
+      <p style="color:var(--ink2);font-size:13px;margin-top:0">${["in-house", "qualified subcontract", "clarification", "unavailable"].map(d => `${reqs.filter(r => r.disposition === d).length} ${d}`).join(" · ")} · ${reqs.filter(r => !r.disposition).length} not decided. An unavailable or open-clarification mandatory requirement blocks the Review approval, whatever the match score.</p>
+      <table><tr><th>Ref</th><th>Requirement</th><th>Mandatory</th><th>Disposition</th><th>Reason / evidence</th></tr>
+      ${reqs.map(r => `<tr><td style="white-space:nowrap">${esc(r.ref)}<span class="sub">${esc(r.category || "")}</span></td><td class="long">${esc(r.text)}</td><td>${r.mandatory ? "yes" : "no"}</td>
+        <td><select data-req="${esc(r.requirement_id)}"><option value="">—</option>${w.settings.dispositions.map(d => `<option ${r.disposition === d ? "selected" : ""}>${d}</option>`).join("")}</select></td>
+        <td><input data-why="${esc(r.requirement_id)}" value="${esc(r.reason || r.evidence || "").replace("—", "")}" placeholder="reason or evidence" style="width:100%"></td></tr>`).join("")}</table>
+      <p><button id="saveDisp">Save dispositions</button></p></div>` : "";
+  v.innerHTML = `<div class="titlebar"><h1>${esc(w.title || id)}</h1><div class="mono">${esc(id)} · due ${fmtDate(w.due_at, w.due_time_zone)} · ${ragPill(w.status)} · ${esc(w.classification)}</div></div>
+    <div id="wfMsg"></div><div class="stepper">${stepper}</div>
+    <div class="wfgrid"><div>
+      ${w.no_bid ? `<div class="panel" style="border-color:var(--r)"><h2>No Bid</h2><p><b>${esc(w.no_bid.reason_code)}</b>: ${esc(w.no_bid.reason)}<br><small>by ${esc(w.no_bid.by)}, ${fmtDate(w.no_bid.at)}, at ${esc(w.no_bid.at_stage)}</small></p></div>`
+      : w.stage === "Submitted" ? `<div class="panel"><h2>Submitted</h2><p>Every stage is approved. Submission tracking and the bid package come next (Phase 2).</p></div>`
+      : `<div class="panel"><h2>${esc(cur ? cur.label : w.stage)} · before approving</h2><ul class="checks">${checks}</ul>
+          <div class="row"><input id="cmt" placeholder="Comment (optional)" style="flex:1"><button id="ok" ${w.can_approve ? "" : "disabled"}>Approve and move on</button></div>
+          <div class="row" style="margin-top:12px">${w.can_return_to.length ? `<select id="back">${w.can_return_to.map(s2 => `<option value="${s2}">${esc(w.stages.find(x => x.stage === s2).label)}</option>`).join("")}</select><button class="plain" id="ret">Return to stage…</button>` : ""}
+            <span style="flex:1"></span><select id="nbr">${w.settings.no_bid_reasons.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="danger" id="nb">No Bid…</button></div></div>`}
+      ${reqTable}
+    </div><div>
+      <div class="panel"><h2>Journal</h2><textarea id="jt" rows="3" style="width:100%" placeholder="Notes for the team"></textarea>
+        <label style="display:flex;gap:8px;font-size:13px;margin:8px 0"><input type="checkbox" id="jc"> I certify this entry contains no classified information</label>
+        <button class="plain" id="jadd">Add to journal</button><div id="jlist" style="margin-top:10px"></div></div>
+      <div class="panel"><h2>History</h2><ul class="hist">${w.history.map(h => `<li><b>${esc(h.action.replace("_", " "))}</b> ${esc(h.stage || h.to_stage || "")}${h.next_stage ? " → " + esc(h.next_stage) : ""} · ${esc(h.user)}
+          <small>${fmtDate(h.at)}${h.reason ? " · " + esc(h.reason) : ""}${h.comment ? " · " + esc(h.comment) : ""}${h.reason_code ? " · " + esc(h.reason_code) : ""}${h.refs ? " · " + esc(h.refs.join(", ")) : ""}</small></li>`).join("") || '<li class="empty">Nothing yet</li>'}</ul></div>
+    </div></div>`;
+  const ok = $("#ok"); if (ok) ok.onclick = () => { const u = who(); if (u) act("approve", {user: u, comment: $("#cmt").value}); };
+  const ret = $("#ret"); if (ret) ret.onclick = () => { const r2 = prompt("Why is it going back?"); if (!r2) return; const u = who(); if (u) act("return", {user: u, to_stage: $("#back").value, reason: r2}); };
+  const nb = $("#nb"); if (nb) nb.onclick = () => { const r2 = prompt(`No Bid (${$("#nbr").value}): explain the decision`); if (!r2) return; const u = who(); if (u) act("no-bid", {user: u, reason_code: $("#nbr").value, reason: r2}); };
+  const sd = $("#saveDisp"); if (sd) sd.onclick = () => {
+    const items = [...v.querySelectorAll("[data-req]")].filter(x => x.value).map(x => { const why = v.querySelector(`[data-why="${CSS.escape(x.dataset.req)}"]`).value.trim();
+      return {requirement_id: x.dataset.req, disposition: x.value, reason: why, evidence: why}; });
+    const u = who(); if (u) act("dispositions", {user: u, items}); };
+  const jl = async () => { const j = await api(`/api/opportunities/${encodeURIComponent(id)}/journal`).catch(() => []);
+    $("#jlist").innerHTML = j.map(e => `<p style="font-size:13px;margin:8px 0"><b>${esc(e.author)}</b> <small style="color:var(--muted)">${fmtDate(e.entry_at)}</small><br>${esc(e.entry_text)}</p>`).join(""); };
+  jl();
+  $("#jadd").onclick = async () => { const u = who(); if (!u) return;
+    try { await post(`/api/opportunities/${encodeURIComponent(id)}/journal`, {user: u, text: $("#jt").value, certified_no_classified: $("#jc").checked}); $("#jt").value = ""; $("#jc").checked = false; jl(); }
+    catch (e) { $("#wfMsg").innerHTML = `<p style="color:var(--critical)">✗ ${esc(e.message)}</p>`; } };
 }
 
 // ------------------------------------------------------------------ data browser (generic data API)
@@ -394,11 +457,11 @@ async function viewAlerts(v) {
 }
 
 const VIEWS = {...(window.STUDIO_VIEWS || {}), ...(window.ADMIN_VIEWS || {}), bids: viewBids, home: viewBids, overview: viewHome, data: viewData, config: viewConfig, alerts: viewAlerts,
-               sourcing: v => viewData(v, "supplier_bid_line"), catalogue: v => viewData(v, "capability")};
+               rfq: viewRfq, sourcing: v => viewData(v, "supplier_bid_line"), catalogue: v => viewData(v, "capability")};
 async function route() {
   const key = (location.hash.slice(1).split(/[/?]/)[0]) || "bids";
   closeDrawer();
-  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + key));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + (key === "rfq" ? "bids" : key)));
   const v = $("#view");
   try { await (VIEWS[key] || viewHome)(v); } catch (e) { v.innerHTML = `<p class="empty">Could not load (${esc(e.message)}).</p>`; }
 }

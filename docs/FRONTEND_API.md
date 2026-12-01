@@ -254,7 +254,23 @@ Phase 1 categories: **Data quality** (quarantine, drift, stale or uncertified pr
 
 `GET /api/health` → `{status, ai_provider (claude / rules), storage (local / gcs)}`. Open without sign-in.
 
-## 9. Coming in Phases 2 and 3 (planned shape, DESIGN.md section 9)
+## 9. Bid workflow for one request
+
+Stages: `New` (Received) → `Review` → `Engineering` → `Production` → `Finance` → `Bid Approval` (Create bid & approve) → `Submitted`; `No Bid` from any open stage. Each stage is approved by a named person after its checks pass (DESIGN.md section 7). Who may approve which stage is open decision 4; for now anyone who may read the RFQ with the `sell` module.
+
+| Call | |
+|---|---|
+| `GET /api/opportunities/{id}/workflow` | `{stage, status, due_at, stages: [{stage, label, state (done / current / todo / stopped), entered_at, target_days, due_by, overdue, approval}], checks: [{ok, warning, text, detail}], can_approve, can_return_to[], requirements (Received to Engineering), no_bid, history, settings}` |
+| `POST /api/opportunities/{id}/approve` | `{user, comment?}`. `409` with the failing checks in `detail`. |
+| `POST /api/opportunities/{id}/return` | `{user, to_stage, reason}`. Clears that stage's approval and later ones. |
+| `POST /api/opportunities/{id}/no-bid` | `{user, reason_code, reason}`; codes in `settings.no_bid_reasons` |
+| `POST /api/opportunities/{id}/dispositions` | `{user, items: [{requirement_id, disposition, reason?, evidence?}]}`; `unavailable` and `clarification` need a reason |
+| `GET` / `POST /api/opportunities/{id}/journal` | `{user, text, certified_no_classified: true}`; append-only |
+| `GET /api/workflow/settings` · `PUT /api/admin/workflow-settings` | Process timer: `target_days` per stage, `due_soon_days` |
+
+Checks per stage: Received (due date; RFQ and lines loaded), Review (every mandatory requirement has a disposition, none unavailable or in open clarification), Engineering (a process plan), Production (delivery commitment and its driving constraint), Finance (every cost has an amount; prices exist), Bid Approval (named approver). The opportunity's `stage` and `status` (on time / due soon / late / late start, from the due date and the stage timers) are kept up to date on its record. Stages over target, RFQs due soon and RFQs past due appear in the Alert Center as **Bid deadlines**, only for people who may read that RFQ.
+
+## 10. Coming in Phases 2 and 3 (planned shape, DESIGN.md section 9)
 
 Not built yet; listed so the UI can be planned:
 

@@ -742,6 +742,80 @@ def document_content(sha256: str):
                     headers={"Content-Disposition": f'attachment; filename="{d.get("filename") or sha256}"'})
 
 
+# ---------------------------------------------------------------- bid workflow for one request (workflow.py)
+def _wf(fn, *a):
+    from . import workflow  # noqa: F401
+    try:
+        return fn(*a)
+    except KeyError:
+        raise HTTPException(404, "Unknown opportunity (or not one you may see)")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.get("/api/workflow/settings")
+def workflow_settings():
+    """Stages, the process timer (target days per stage), no-bid reasons and requirement dispositions."""
+    from . import workflow
+    return workflow.settings()
+
+
+@app.put("/api/admin/workflow-settings")
+def workflow_settings_set(body: dict = Body(...)):
+    """Admin. {target_days: {stage: days}, due_soon_days}"""
+    from . import workflow
+    return _auth_call(workflow.set_settings, body, _admin())
+
+
+@app.get("/api/opportunities/{opportunity_id}/workflow")
+def opportunity_workflow(opportunity_id: str):
+    """Where the RFQ is: stages (done / current / todo, timers, approvals), the checks of the current stage,
+    what may be done next, its requirements with dispositions (early stages) and the history."""
+    from . import workflow
+    return _wf(workflow.view, opportunity_id)
+
+
+@app.post("/api/opportunities/{opportunity_id}/approve")
+def opportunity_approve(opportunity_id: str, body: dict = Body(...)):
+    """Approve the current stage and move to the next. body: {user, comment?}. 409 while a check fails."""
+    from . import workflow
+    return _wf(workflow.approve, opportunity_id, body.get("user") or "", body.get("comment") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/return")
+def opportunity_return(opportunity_id: str, body: dict = Body(...)):
+    """Send it back to an earlier stage. body: {user, to_stage, reason}. Clears that stage's approval and later ones."""
+    from . import workflow
+    return _wf(workflow.return_to, opportunity_id, body.get("to_stage") or "", body.get("user") or "", body.get("reason") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/no-bid")
+def opportunity_no_bid(opportunity_id: str, body: dict = Body(...)):
+    """Close as No Bid. body: {user, reason_code (from settings.no_bid_reasons), reason}."""
+    from . import workflow
+    return _wf(workflow.no_bid, opportunity_id, body.get("user") or "", body.get("reason_code") or "", body.get("reason") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/dispositions")
+def opportunity_dispositions(opportunity_id: str, body: dict = Body(...)):
+    """Review: body {user, items: [{requirement_id, disposition, reason?, evidence?}]}. Stored as governed records."""
+    from . import workflow
+    return _wf(workflow.set_dispositions, opportunity_id, body.get("items") or [], body.get("user") or "")
+
+
+@app.get("/api/opportunities/{opportunity_id}/journal")
+def opportunity_journal(opportunity_id: str):
+    from . import workflow
+    return _wf(workflow.journal, opportunity_id)
+
+
+@app.post("/api/opportunities/{opportunity_id}/journal")
+def opportunity_journal_add(opportunity_id: str, body: dict = Body(...)):
+    """body: {user, text, certified_no_classified: true}. Append-only."""
+    from . import workflow
+    return _wf(workflow.add_journal, opportunity_id, body.get("user") or "", body.get("text") or "", bool(body.get("certified_no_classified")))
+
+
 # ---------------------------------------------------------------- sealed sourcing events: the audited opening
 @app.get("/api/sourcing-events/openings")
 def sourcing_openings():

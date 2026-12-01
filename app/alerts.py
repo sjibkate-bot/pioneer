@@ -30,7 +30,7 @@ log = logging.getLogger(__name__)
 LEVELS = ("critical", "warning", "info")
 STATUSES = ("NEW", "ACKNOWLEDGED", "RESOLVED")
 CATEGORIES = {  # category -> module that may see it
-    "Data quality": "governance", "AI safeguards": "governance",
+    "Bid deadlines": "sell", "Data quality": "governance", "AI safeguards": "governance",
 }
 DEFAULT_RULES = {
     "notify_levels": ["critical"],
@@ -138,10 +138,26 @@ def collect() -> list[dict]:
     return items
 
 
+def _bids(r: dict) -> list[dict]:
+    """The process timer (workflow.py): stages over target, RFQs due soon, RFQs past due."""
+    from . import workflow
+    if not r["categories"].get("Bid deadlines", True):
+        return []
+    db = get_db()
+    out = []
+    for t in workflow.timer_alerts():
+        opp = db.records.find_one({"record_type": "opportunity", "opportunity_id": t["key"][1]}, {"classification": 1, "scope": 1})
+        a = _a(_key("bid", *t["key"]), t["level"], "Bid deadlines", t["subject"], t["text"], "Process timer",
+               f"/#rfq/{t['key'][1]}", t["when"])
+        a["_rec"] = {"record_type": "opportunity", "classification": (opp or {}).get("classification"), "scope": (opp or {}).get("scope")}
+        out.append(a)
+    return out
+
+
 def _collect() -> list[dict]:
     r = rules()
     items = []
-    for f in (_governance, _ai):
+    for f in (_bids, _governance, _ai):
         try:
             items += f(r)
         except Exception as e:                  # one broken source must not hide the others
@@ -162,21 +178,29 @@ def _visible(cat: str, modules: Optional[list]) -> bool:
     return CATEGORIES.get(cat) in modules
 
 
+def _may_see(a: dict, p=None) -> bool:
+    """An alert about a record is shown only to people who may read that record (need-to-know, clearance)."""
+    if not a.get("_rec"):
+        return True
+    from . import access
+    return access.can(p or access.principal(), "read", a["_rec"]).allow
+
+
 def listing(modules: Optional[list] = None, status: Optional[str] = None, level: Optional[str] = None,
-            category: Optional[str] = None) -> dict:
+            category: Optional[str] = None, principal=None) -> dict:
     db = get_db()
     state = {s["_id"]: s for s in db.alert_state.find()}
     rank = {lv: i for i, lv in enumerate(LEVELS)}
     rows = []
     for a in collect():
-        if not _visible(a["category"], modules):
+        if not _visible(a["category"], modules) or not _may_see(a, principal):
             continue
         st = state.get(a["key"], {})
         s = st.get("status", "NEW")
         # a resolved alert that has got worse since comes back
         if s == "RESOLVED" and rank[a["level"]] < rank.get(st.get("level_at", "info"), 2):
             s = "NEW"
-        rows.append({**a, "status": s, "owner": st.get("owner"), "due": st.get("due"), "note": st.get("note"),
+        rows.append({**{k: v for k, v in a.items() if k != "_rec"}, "status": s, "_classification": (a.get("_rec") or {}).get("classification"), "owner": st.get("owner"), "due": st.get("due"), "note": st.get("note"),
                      "updated_by": st.get("by"), "updated_at": st.get("at"), "first_seen": st.get("first_seen")})
     open_rows = [x for x in rows if x["status"] != "RESOLVED"]
     counts = {"open": len(open_rows), "critical": sum(x["level"] == "critical" for x in open_rows),
@@ -282,7 +306,11 @@ def notify(test: bool = False) -> dict:
     db = get_db()
     lv = set(rules()["notify_levels"])
     told = {s["_id"] for s in db.alert_state.find({"notified_at": {"$ne": None}}, {"_id": 1})}
-    new = [a for a in listing()["items"] if a["status"] == "NEW" and a["level"] in lv and a["key"] not in told]
+    from . import access
+    new = [a for a in listing(principal=access.system_principal())["items"] if a["status"] == "NEW" and a["level"] in lv and a["key"] not in told]
+    for a in new:   # a chat channel or mailbox is not a cleared reader: no titles of records above Internal
+        if a.get("_classification") and access.rank(a["_classification"]) > access.rank("Internal"):
+            a["subject"] = a["subject"].split(" · ")[0]
     if not new:
         return {"sent": {}, "alerts": 0}
     sent = _send(_message(new))

@@ -56,6 +56,9 @@ WRITES = {
     ("POST", "/api/governance/products/{pid}/certify"), ("POST", "/api/governance/quarantine/{qid}/close"),
     ("POST", "/api/governance/decisions/{did}/{action}"), ("POST", "/api/alerts/{key}/{action}"),
     ("POST", "/api/sourcing-events/{event_id}/open"),      # the audited opening itself: tested below
+    ("PUT", "/api/admin/workflow-settings"), ("POST", "/api/opportunities/{opportunity_id}/approve"),
+    ("POST", "/api/opportunities/{opportunity_id}/return"), ("POST", "/api/opportunities/{opportunity_id}/no-bid"),
+    ("POST", "/api/opportunities/{opportunity_id}/dispositions"), ("POST", "/api/opportunities/{opportunity_id}/journal"),
 }
 
 
@@ -102,6 +105,7 @@ def _values() -> dict:
         "object_id": [o["_id"] for o in db.source_objects.find({}, {"_id": 1})],
         "sha256": list(db.documents.distinct("sha256")),
         "name": ["admin.js", "studio.js", "plan", "filter", "clean", "enrich", "audit", "monitor"],
+        "opportunity_id": ["OPP-2026-0147", "OPP-2026-2001", "NOPE"],
         "pid": [p["id"] for p in json.loads(c.get("/api/governance/products").text)],
     }
 
