@@ -1,0 +1,13 @@
+requirement_id,tender_id,opportunity_id,ref,section,category,requirement_text,mandatory,source_page,extraction_method,reviewed_by
+T-FLA-26-0412-REQ-001,T-FLA-26-0412,OPP-AC-0412,REQ-001,3.1,materials,The bracket shall be forged from 7075-T7351 aluminium per AMS 4147.,yes,2,manual,engineer.one
+T-FLA-26-0412-REQ-002,T-FLA-26-0412,OPP-AC-0412,REQ-002,3.2,processes,"Forgings shall be ultrasonically inspected per AMS-STD-2154, class A.",yes,2,manual,engineer.one
+T-FLA-26-0412-REQ-003,T-FLA-26-0412,OPP-AC-0412,REQ-003,3.3,processes,"Welds, if any, shall be radiographically inspected per ASTM E1742.",yes,2,manual,engineer.one
+T-FLA-26-0412-REQ-004,T-FLA-26-0412,OPP-AC-0412,REQ-004,3.4,dimensions,Lug bore A shall be 25.400 +0.021/-0.000 mm.,yes,2,manual,engineer.one
+T-FLA-26-0412-REQ-005,T-FLA-26-0412,OPP-AC-0412,REQ-005,3.5,GD&T,Lug bore A shall be perpendicular to datum B within 0.02 mm.,yes,3,manual,engineer.one
+T-FLA-26-0412-REQ-006,T-FLA-26-0412,OPP-AC-0412,REQ-006,3.6,specifications,Parts shall be anodised per MIL-A-8625 Type II Class 1 and primed per MIL-PRF-23377.,yes,3,manual,engineer.one
+T-FLA-26-0412-REQ-007,T-FLA-26-0412,OPP-AC-0412,REQ-007,3.7,processes,"Shot peen lug bores per AMS 2430, intensity 0.008-0.012A.",yes,3,manual,engineer.one
+T-FLA-26-0412-REQ-008,T-FLA-26-0412,OPP-AC-0412,REQ-008,4.1,inspection,First article inspection shall be performed per AS9102.,yes,3,manual,engineer.one
+T-FLA-26-0412-REQ-009,T-FLA-26-0412,OPP-AC-0412,REQ-009,4.2,QA,The contractor shall comply with QAP-FLA-0412.,yes,3,manual,engineer.one
+T-FLA-26-0412-REQ-010,T-FLA-26-0412,OPP-AC-0412,REQ-010,5.1,packaging,"Each unit shall be packed per MIL-STD-2073-1, level A.",yes,4,manual,engineer.one
+T-FLA-26-0412-REQ-011,T-FLA-26-0412,OPP-AC-0412,REQ-011,5.2,marking,"Parts shall be marked per MIL-STD-130 with NSN, part number and serial number.",yes,4,manual,engineer.one
+T-FLA-26-0412-REQ-012,T-FLA-26-0412,OPP-AC-0412,REQ-012,6.1,certification,A certificate of conformance shall accompany each shipment.,yes,4,manual,engineer.one

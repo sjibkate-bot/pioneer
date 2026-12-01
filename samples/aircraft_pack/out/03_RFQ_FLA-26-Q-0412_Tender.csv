@@ -1,0 +1,2 @@
+tender_id,opportunity_id,rfq_number,revision,issued_by,buyer_contact_id,issue_date,response_due_at,delivery_requested,contract_type,fob,inspection_point,destination
+T-FLA-26-0412,OPP-AC-0412,FLA-26-Q-0412,0,Federal Logistics Agency,C-FLA-07,2026-11-20,2026-12-18T21:00:00Z,240 days ARO,FFP,Destination,Origin,"Ridgeline Air Wing, Hangar 3"

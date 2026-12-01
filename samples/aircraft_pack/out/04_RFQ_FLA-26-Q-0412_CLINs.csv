@@ -1,0 +1,5 @@
+Tender Line ID,Tender ID,Opportunity,CLIN,NSN,Part Number,Description,Qty,UOM,Delivery,Drawing,Drawing Rev,End Item
+T-FLA-26-0412-0001,T-FLA-26-0412,OPP-AC-0412,0001,1620-00-555-7720,LGB-7720-D,"Bracket, main landing gear",18,EA,240 days ARO,LGB-7720,D,RX-9 trainer
+T-FLA-26-0412-0002,T-FLA-26-0412,OPP-AC-0412,0002,1650-00-555-3104,ACH-3104-B,"Housing, actuator",12,EA,180 days ARO,ACH-3104,B,RX-9 trainer
+T-FLA-26-0412-0003,T-FLA-26-0412,OPP-AC-0412,0003,2915-00-555-0880,FVB-0880-A,"Body, fuel valve",30,EA,150 days ARO,FVB-0880,A,RX-9 trainer
+T-FLA-26-0412-0004,T-FLA-26-0412,OPP-AC-0412,0004,1560-00-555-4410,ABP-4410-C,"Panel, avionics bay access",40,EA,120 days ARO,ABP-4410,C,RX-9 trainer

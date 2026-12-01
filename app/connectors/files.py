@@ -40,7 +40,8 @@ def _ingest(filename: str, data: bytes, source_id: str, record_type_hint: str | 
                                             record_type_hint=record_type_hint,
                                             meta={"file": filename, "sheet": sheet}))
     elif name.endswith((".csv", ".tsv")):
-        df = pd.read_csv(io.BytesIO(data), sep=None, engine="python")
+        # as text: codes keep their leading zeros (CLIN 0001); number and date fields are converted when mapped
+        df = pd.read_csv(io.BytesIO(data), sep=None, engine="python", dtype=str)
         results.append(ingest_dataframe(df, source_id=source_id, source_type="csv",
                                         record_type_hint=record_type_hint, meta={"file": filename}))
     elif name.endswith(".json"):

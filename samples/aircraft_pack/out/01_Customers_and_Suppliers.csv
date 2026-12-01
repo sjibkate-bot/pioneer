@@ -1,0 +1,10 @@
+Org ID,Name,Kind,Country,Certifications
+FLA,Federal Logistics Agency,agency,US,
+RAW,Ridgeline Air Wing,customer,US,
+NPW-MF,Northfield Precision Works - Machining Facility,own_facility,US,AS9100D; ITAR-registered
+NPW-FF,Northfield Precision Works - Fabrication Facility,own_facility,US,AS9100D
+IVF,Ironvale Forgings,supplier,US,AS9100D; NADCAP forging
+KSF,Kestrel Forge,supplier,DE,EN 9100
+CVN,ClearView NDT Services,supplier,GB,NADCAP NDT
+AMS,Alder Metals Supply,supplier,US,
+BLF,Brightline Finishing,supplier,DE,NADCAP chemical processing

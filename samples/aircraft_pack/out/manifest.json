@@ -1,0 +1,177 @@
+[
+ {
+  "file": "01_Customers_and_Suppliers.csv",
+  "entity": "organisation",
+  "classification": "Public",
+  "expect": {
+   "records": 9,
+   "quarantine": 0
+  }
+ },
+ {
+  "file": "02_Aircraft_RFQ_Queue.xlsx",
+  "entity": "opportunity",
+  "classification": "Commercially confidential",
+  "expect": {
+   "records": 8,
+   "quarantine": 1,
+   "note": "OPP-AC-0418 has bid step 'Pending', not an allowed step: quarantined"
+  }
+ },
+ {
+  "file": "03_RFQ_FLA-26-Q-0412_Tender.csv",
+  "entity": "tender",
+  "classification": "Commercially confidential",
+  "opportunity_id": "OPP-AC-0412",
+  "expect": {
+   "records": 1,
+   "quarantine": 0
+  }
+ },
+ {
+  "file": "04_RFQ_FLA-26-Q-0412_CLINs.csv",
+  "entity": "tender_line",
+  "classification": "Commercially confidential",
+  "opportunity_id": "OPP-AC-0412",
+  "expect": {
+   "records": 4,
+   "quarantine": 0
+  }
+ },
+ {
+  "file": "05_RFQ_FLA-26-Q-0412_Letter.pdf",
+  "entity": "tender_line",
+  "classification": "Commercially confidential",
+  "opportunity_id": "OPP-AC-0412",
+  "expect": {
+   "records": 4,
+   "quarantine": 4,
+   "note": "the CLIN table is read from the PDF; the letter names no tender id, so the lines wait in quarantine (linking them is Phase 2 document intake)"
+  }
+ },
+ {
+  "file": "06_TDP_Requirements_LGB-7720.csv",
+  "entity": "requirement",
+  "classification": "CUI",
+  "opportunity_id": "OPP-AC-0412",
+  "expect": {
+   "records": 12,
+   "quarantine": 0,
+   "note": "CUI: only users cleared for CUI and CUI-trained see them"
+  }
+ },
+ {
+  "file": "07_Drawing_Notes_LGB-7720_RevD.txt",
+  "entity": null,
+  "classification": "CUI",
+  "opportunity_id": "OPP-AC-0412",
+  "expect": {
+   "records": 0,
+   "note": "CUI drawing notes: kept in the restricted store, never sent to the AI"
+  }
+ },
+ {
+  "file": "08_Work_Cards_Aircraft.xlsx",
+  "entity": null,
+  "classification": "Internal",
+  "expect": {
+   "sheets": {
+    "Work Cards": "work_card",
+    "Operations": "work_card_operation"
+   },
+   "records": 23,
+   "quarantine": 0,
+   "note": "4 work cards, 19 operations; CNC op 20 is 0.5 h run with 2 operators (1.0 labour-hour per unit)"
+  }
+ },
+ {
+  "file": "09_Labour_and_Machine_Rates.json",
+  "entity": "labor_rate",
+  "classification": "Commercially confidential",
+  "expect": {
+   "records": 6,
+   "quarantine": 0
+  }
+ },
+ {
+  "file": "10_Stock_SAP_Export.xlsx",
+  "entity": null,
+  "classification": "Internal",
+  "expect": {
+   "sheets": {
+    "MARD": "material_item"
+   },
+   "records": 8,
+   "quarantine": 0,
+   "note": "SAP column names (MATNR, LABST ...)"
+  }
+ },
+ {
+  "file": "11_Sourcing_Events.csv",
+  "entity": "sourcing_event",
+  "classification": "Commercially confidential",
+  "expect": {
+   "records": 2,
+   "quarantine": 0
+  }
+ },
+ {
+  "file": "12_Quote_Ironvale_Forgings_USD.csv",
+  "entity": "supplier_bid_line",
+  "classification": "Commercially confidential",
+  "sourcing_event_id": "SE-AC-051",
+  "supplier_responses": true,
+  "expect": {
+   "records": 2,
+   "quarantine": 0,
+   "sealed": true
+  }
+ },
+ {
+  "file": "13_Quote_Kestrel_Forge_EUR.xlsx",
+  "entity": "supplier_bid_line",
+  "classification": "Commercially confidential",
+  "sourcing_event_id": "SE-AC-051",
+  "supplier_responses": true,
+  "expect": {
+   "records": 2,
+   "quarantine": 0,
+   "sealed": true
+  }
+ },
+ {
+  "file": "14_Quote_ClearView_NDT_GBP.xlsx",
+  "entity": "supplier_bid_line",
+  "classification": "Commercially confidential",
+  "sourcing_event_id": "SE-AC-052",
+  "supplier_responses": true,
+  "expect": {
+   "records": 1,
+   "quarantine": 0,
+   "sealed": true
+  }
+ },
+ {
+  "file": "15_Quote_with_a_mistake.csv",
+  "entity": "supplier_bid_line",
+  "classification": "Commercially confidential",
+  "sourcing_event_id": "SE-AC-052",
+  "supplier_responses": true,
+  "expect": {
+   "records": 1,
+   "quarantine": 1,
+   "sealed": true,
+   "note": "negative price: quarantined; the reason is hidden until the opening"
+  }
+ },
+ {
+  "file": "16_Hangar_Canteen_Menu.csv",
+  "entity": null,
+  "classification": "Internal",
+  "expect": {
+   "records": 0,
+   "blocked": 3,
+   "note": "not bid data: blocked at Gate 1, kept in Bronze"
+  }
+ }
+]

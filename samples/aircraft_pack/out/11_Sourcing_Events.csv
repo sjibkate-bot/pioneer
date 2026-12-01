@@ -1,0 +1,3 @@
+sourcing_event_id,kind,title,owner,opens_at,opening_at,closes_at,state,bid_version_id,sealed,two_person_opening,base_currency
+SE-AC-051,RFQ,Qualified forging partner: bracket LGB-7720 forgings,buyer.one,2026-11-21T15:00:00Z,2026-11-30T15:00:00Z,2026-11-30T14:00:00Z,closed,BID-0412-V1,yes,no,USD
+SE-AC-052,RFQ,"Ultrasonic and radiographic inspection, LGB-7720",buyer.one,2026-11-25T15:00:00Z,2027-01-15T15:00:00Z,2027-01-15T14:00:00Z,published,BID-0412-V1,yes,yes,USD

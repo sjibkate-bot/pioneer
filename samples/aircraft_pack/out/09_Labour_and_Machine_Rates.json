@@ -1,0 +1,78 @@
+{
+ "d": {
+  "results": [
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-MQ",
+    "Amount": 94.0,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   },
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-AS",
+    "Amount": 78.0,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   },
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-AJ",
+    "Amount": 88.0,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   },
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-MQ",
+    "Amount": 97.3,
+    "Currency": "USD",
+    "ValidFrom": "2027-01-01",
+    "ValidTo": "",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   },
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-DJ",
+    "Amount": 91.0,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   },
+   {
+    "__metadata": {
+     "type": "ZFIN_RATES.Rate"
+    },
+    "RateClass": "LAB-PF",
+    "Amount": 74.0,
+    "Currency": "USD",
+    "ValidFrom": "2026-01-01",
+    "ValidTo": "2026-12-31",
+    "Owner": "Finance",
+    "ApprovedBy": "Controller"
+   }
+  ]
+ }
+}
