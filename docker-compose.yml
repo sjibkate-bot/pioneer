@@ -1,0 +1,39 @@
+# Run Pioneer on your own computer with Docker Desktop only (no Python needed):
+#
+#   docker compose up --build
+#
+# then open http://localhost:8000 and click Admin -> Packs & demo data -> Load demo data.
+# Stop with Ctrl+C; "docker compose down" removes the containers (your data stays in the
+# volumes); "docker compose down -v" also deletes the data.
+#
+# Sign-in is off here, for trying it out on your own machine; the app and the database only
+# listen on this computer (127.0.0.1). To try sign-in and clearances, start it with
+#   AUTH_ENABLED=true PIONEER_ADMIN_PASSWORD=<at least 10 letters and digits> docker compose up --build
+# and sign in as "admin". For a server, use deploy/gcp/ instead (docs/DEPLOY_GCP.md).
+name: pioneer-local
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes: [mongo-data:/data/db]
+
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB: pioneer
+      STORAGE_BACKEND: local
+      STORAGE_DIR: /data/store
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      PIONEER_ADMIN_USER: ${PIONEER_ADMIN_USER:-admin}
+      PIONEER_ADMIN_PASSWORD: ${PIONEER_ADMIN_PASSWORD:-}
+      AI_ENABLED: ${AI_ENABLED:-false}              # true + ANTHROPIC_API_KEY to use Claude (behind the classification gate)
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes: [file-store:/data/store]
+    depends_on: [mongo]
+
+volumes:
+  mongo-data: {}
+  file-store: {}

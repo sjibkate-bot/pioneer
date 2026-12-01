@@ -12,14 +12,27 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the design and [`docs/KICKOFF_BRIEF.m
 
 **Status:** Phase 1 (core) is built. Phases 2 to 4 wait for the design review (DESIGN.md sections 11 and 12).
 
-## Run it locally
+## Run it on your computer (no Python needed)
+
+1. Install **Docker Desktop** (Windows or Mac) from docker.com and start it.
+2. Get the code: on GitHub, **Code → Download ZIP**, and unzip it (or `git clone` it).
+3. Open a terminal (PowerShell on Windows, Terminal on Mac) in the unzipped `pioneer` folder and run:
+
+```bash
+docker compose up --build
+```
+
+4. The first start takes a few minutes. When the log shows `Application startup complete`, open http://localhost:8000.
+5. Click **Admin → Packs & demo data → Load demo data**. All names in the demo data are fictional.
+
+Stop it with **Ctrl+C**. Your data is kept for next time; `docker compose down -v` deletes it. Sign-in is off in this local setup; the top of `docker-compose.yml` says how to switch it on. For a server, see [`docs/DEPLOY_GCP.md`](docs/DEPLOY_GCP.md).
+
+### With Python (developers)
 
 ```bash
 pip install -r requirements.txt
 MONGO_URI=mongomock:// AUTH_ENABLED=false uvicorn app.main:app --reload
 ```
-
-Open http://localhost:8000, then **Admin → Packs & demo data → Load demo data** (all names in the demo data are fictional). With a real MongoDB, leave out `MONGO_URI` (default `mongodb://localhost:27017`) and load the demo with `python -m app.demo`.
 
 ## Tests
 
