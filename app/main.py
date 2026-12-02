@@ -15,7 +15,7 @@ from typing import Any, Optional
 import httpx
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 
 from . import access, alerts, audit, auth, dataapi, documents, governance, packs, pipeline, registry, studio
@@ -128,7 +128,7 @@ def governance_page():
 
 @app.get("/static/{name}", include_in_schema=False)
 def static_js(name: str):
-    if name not in ("admin.js", "studio.js"):
+    if name not in ("admin.js", "studio.js", "responses.js"):
         raise HTTPException(404, "Not found")
     return FileResponse(WEB / name, media_type="text/javascript")
 
@@ -923,6 +923,157 @@ def opportunity_journal_add(opportunity_id: str, body: dict = Body(...)):
     """body: {user, text, certified_no_classified: true}. Append-only."""
     from . import workflow
     return _wf(workflow.add_journal, opportunity_id, body.get("user") or "", body.get("text") or "", bool(body.get("certified_no_classified")))
+
+
+# ---------------------------------------------------------------- Response and Quotation, with approval (responses.py)
+def _rs(fn, *a):
+    try:
+        return fn(*a)
+    except KeyError:
+        raise HTTPException(404, "Unknown response, template or RFQ (or not one you may see)")
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+@app.get("/api/response-templates")
+def response_templates(include_archived: bool = False):
+    """Templates (the default first), the section kinds and the {{placeholders}} a text section may use."""
+    from . import responses
+    return responses.templates(include_archived)
+
+
+@app.get("/api/response-templates/{template_id}")
+def response_template(template_id: str):
+    from . import responses
+    return _rs(responses.template, template_id)
+
+
+@app.post("/api/response-templates")
+def response_template_create(body: dict = Body(...)):
+    """Configuration module. {user, template: {name, description, include_toc, cover, sections, quotation, email}, is_default?}"""
+    from . import responses
+    return _rs(responses.save_template, None, {**(body.get("template") or {}), "is_default": body.get("is_default")}, body.get("user") or "")
+
+
+@app.put("/api/response-templates/{template_id}")
+def response_template_save(template_id: str, body: dict = Body(...)):
+    """Configuration module. {user, template, is_default?}. Each save is a new version of the template (audited)."""
+    from . import responses
+    return _rs(responses.save_template, template_id, {**(body.get("template") or {}), "is_default": body.get("is_default")}, body.get("user") or "")
+
+
+@app.post("/api/response-templates/{template_id}/default")
+def response_template_default(template_id: str, body: dict = Body(...)):
+    from . import responses
+    return _rs(responses.set_default, template_id, body.get("user") or "")
+
+
+@app.post("/api/response-templates/{template_id}/archive")
+def response_template_archive(template_id: str, body: dict = Body(...)):
+    from . import responses
+    return _rs(responses.archive_template, template_id, body.get("user") or "")
+
+
+@app.post("/api/response-templates/{template_id}/preview")
+def response_template_preview(template_id: str, body: dict = Body(default={})):
+    """HTML: the template filled with fictional sample data. body {template?} previews unsaved edits; {which: response | quotation}."""
+    from . import responses
+    which = "quotation" if body.get("which") == "quotation" else "response"
+    return HTMLResponse(_rs(responses.preview_template, template_id, which, body.get("template")))
+
+
+@app.get("/api/opportunities/{opportunity_id}/responses")
+def opportunity_responses(opportunity_id: str):
+    """The RFQ's responses (revisions, newest first), whether one can be made now (set to BID and priced), templates."""
+    from . import responses
+    return _rs(responses.for_opportunity, opportunity_id)
+
+
+@app.post("/api/opportunities/{opportunity_id}/responses")
+def opportunity_response_generate(opportunity_id: str, body: dict = Body(...)):
+    """Generate the Response and Quotation: {user, template_id?} (the default template if omitted). A new revision;
+    earlier unsent ones are superseded."""
+    from . import responses
+    return _rs(responses.generate, opportunity_id, body.get("template_id"), body.get("user") or "")
+
+
+@app.get("/api/responses/{response_id}")
+def response_get(response_id: str):
+    from . import responses
+    return _rs(responses.get_response, response_id)
+
+
+def _doc(which: str) -> str:
+    return "quotation" if which == "quotation" else "response"
+
+
+@app.get("/api/responses/{response_id}/preview")
+def response_preview(response_id: str, doc: str = "response"):
+    """HTML preview of the Response or the Quotation (DRAFT watermark until approved)."""
+    from . import responses
+    d = _rs(responses._get, response_id)
+    return HTMLResponse(responses.render_html(d, _doc(doc)), headers={"X-Classification": d["classification"]})
+
+
+@app.get("/api/responses/{response_id}/download")
+def response_download(response_id: str, doc: str = "response", format: str = "pdf", user: str = ""):
+    """The Response or the Quotation as PDF (with the table of contents) or HTML. Audited: it is a classified document leaving Pioneer."""
+    from . import responses
+    d = _rs(responses._get, response_id)
+    which = _doc(doc)
+    name = d["quotation_number"] if which == "quotation" else d["_id"]
+    if format == "html":
+        data, mime, ext = responses.render_html(d, which).encode(), "text/html; charset=utf-8", "html"
+    else:
+        data, mime, ext = responses.render_pdf(d, which), "application/pdf", "pdf"
+    audit.record("response_downloaded", user or access.principal().username, {"response_id": response_id, "doc": which, "format": ext,
+                                                                              "classification": d["classification"], "status": d["status"]})
+    return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{name}{"-DRAFT" if responses.is_draft(d) else ""}.{ext}"',
+                                                    "X-Classification": d["classification"]})
+
+
+@app.post("/api/responses/{response_id}/submit")
+def response_submit(response_id: str, body: dict = Body(...)):
+    """Send for approval: {user, comment?}."""
+    from . import responses
+    return _rs(responses.submit, response_id, body.get("user") or "", body.get("comment") or "")
+
+
+@app.post("/api/responses/{response_id}/approve")
+def response_approve(response_id: str, body: dict = Body(...)):
+    """{user, comment?}. Not the person who prepared or submitted it; the Bid Approval approver group when one is set."""
+    from . import responses
+    return _rs(responses.approve, response_id, body.get("user") or "", body.get("comment") or "")
+
+
+@app.post("/api/responses/{response_id}/return")
+def response_return(response_id: str, body: dict = Body(...)):
+    """{user, reason}. Back to the preparer: regenerate after changing the bid, or resubmit."""
+    from . import responses
+    return _rs(responses.return_response, response_id, body.get("user") or "", body.get("reason") or "")
+
+
+@app.get("/api/responses/{response_id}/email")
+def response_email_draft(response_id: str):
+    """The email as the template words it, to the buyer; whether email is set up, or why it is blocked (CUI / ITAR)."""
+    from . import responses
+    return _rs(responses.email_draft, response_id)
+
+
+@app.post("/api/responses/{response_id}/send")
+def response_send(response_id: str, body: dict = Body(...)):
+    """Email the approved Response and Quotation PDFs: {user, to, cc?, subject?, message?, idempotency_key?}."""
+    from . import responses
+    return _rs(responses.send, response_id, body.get("user") or "", body.get("to") or "", body.get("cc") or "",
+               body.get("subject") or "", body.get("message") or "", body.get("idempotency_key") or "")
+
+
+@app.post("/api/responses/{response_id}/record-submission")
+def response_record_submission(response_id: str, body: dict = Body(...)):
+    """Submitted outside Pioneer: {user, channel (portal, hand delivery, ...), receipt_reference, idempotency_key?}."""
+    from . import responses
+    return _rs(responses.record_submission, response_id, body.get("user") or "", body.get("channel") or "",
+               body.get("receipt_reference") or "", body.get("idempotency_key") or "")
 
 
 # ---------------------------------------------------------------- sealed sourcing events: the audited opening

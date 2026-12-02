@@ -43,6 +43,7 @@ CHECKS = {
     "costs_have_amounts":  ("Finance", "Every cost has an amount (a missing rate blocks approval)", "fill in the missing amounts", "required"),
     "prices_exist":        ("Finance", "Prices are set", "enter the price", "required"),
     "named_approver":      ("Bid Approval", "Final approval by a named approver", "the approver confirms the bid", "required"),
+    "response_approved":   ("Bid Approval", "The Response and Quotation are approved", "generate the response, submit it, and have it approved", "advisory"),
 }
 DEFAULT = {
     "due_soon_days": 3,

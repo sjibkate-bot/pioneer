@@ -320,3 +320,43 @@ Until then, every Phase 2/3 entity is already readable (and loadable) through se
 * **Document reading** (text, OCR, title blocks, requirement extraction and review): Phase 2. Files are stored and registered now.
 * **Retention disposal**: the rules are carried on records; the reviewed disposal job is not built.
 * **Saved views**: front-end dashboards and filters are not stored server-side.
+
+## Response and Quotation, with approval (`app/responses.py`)
+
+A Response (cover, table of contents, numbered sections) and a Quotation are generated from a template once the RFQ is
+set to BID and priced: workflow stage *Bid Approval* or *Submitted*, not No Bid. Each generation is a new revision with a
+snapshot of the RFQ, so later changes to the bid don't silently change an approved document. Earlier unsent revisions
+are superseded.
+
+| Method | Path | Body / query | Notes |
+|---|---|---|---|
+| GET | `/api/response-templates` | `include_archived?` | templates (default first), section `kinds`, `placeholders` |
+| GET | `/api/response-templates/{template_id}` | | |
+| POST | `/api/response-templates` | `{user, template, is_default?}` | configuration module; validated (unknown `{{placeholders}}` refused) |
+| PUT | `/api/response-templates/{template_id}` | `{user, template, is_default?}` | each save is a new template version (audited) |
+| POST | `/api/response-templates/{template_id}/default` / `/archive` | `{user}` | the default can't be archived; templates are never deleted |
+| POST | `/api/response-templates/{template_id}/preview` | `{template?, which: response\|quotation}` | HTML filled with fictional sample data; `template` previews unsaved edits |
+| GET | `/api/opportunities/{id}/responses` | | `ready`, `why_not`, `responses` (newest first), `templates`, `email_configured`, `approver_group` |
+| POST | `/api/opportunities/{id}/responses` | `{user, template_id?}` | generate; 409 if not ready; 403 if the user can't see every record it draws on |
+| GET | `/api/responses/{rid}` | | with `snapshot` and `template` |
+| GET | `/api/responses/{rid}/preview` | `doc=response\|quotation` | HTML; DRAFT watermark until approved |
+| GET | `/api/responses/{rid}/download` | `doc`, `format=pdf\|html`, `user?` | attachment; audited (`response_downloaded`); `-DRAFT` in the file name until approved |
+| POST | `/api/responses/{rid}/submit` | `{user, comment?}` | draft / returned → awaiting approval |
+| POST | `/api/responses/{rid}/approve` | `{user, comment?}` | not the preparer or submitter; the Bid Approval approver group when one is configured |
+| POST | `/api/responses/{rid}/return` | `{user, reason}` | → returned |
+| GET | `/api/responses/{rid}/email` | | the email as the template words it, to the buyer; `blocked` (CUI / ITAR) |
+| POST | `/api/responses/{rid}/send` | `{user, to, cc?, subject?, message?, idempotency_key?}` | approved only; both PDFs attached; same key never sends twice; a failed send is recorded and can be retried |
+| POST | `/api/responses/{rid}/record-submission` | `{user, channel, receipt_reference, idempotency_key?}` | submitted outside Pioneer (portal, hand delivery, …) |
+
+Section kinds: `text` (placeholders; a blank line starts a paragraph, `- ` starts a bullet), `line_items`, `requirements`
+(compliance matrix from the dispositions), `delivery`, `pricing`, `contact`. The cover takes the logo, address and contact
+from the company profile; a template can override the contact.
+
+Status: `draft → awaiting approval → approved → sent` (or `returned`; `superseded` by a newer revision). Every send is a
+`submission` record. The PDFs sent are kept in the object store with their classification. The response's classification
+is the highest of what it contains and is never lower than Commercially confidential. CUI / ITAR responses are not emailed
+unless `RESPONSE_EMAIL_ALLOW_CUI=true`. Email uses `SMTP_HOST`, `SMTP_PORT`, `SMTP_STARTTLS`, `SMTP_USER`, `SMTP_PASSWORD`
+and `RESPONSE_EMAIL_FROM`.
+
+The workflow check `response_approved` (Bid Approval stage) is *advisory* by default. A Manager and a Director can make it
+*required* through a workflow change.

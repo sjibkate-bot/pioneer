@@ -129,6 +129,28 @@ button:disabled { opacity:.45; cursor:not-allowed }
 .drawer { position:fixed; right:0; top:0; bottom:0; width:min(520px, 94vw); background:var(--card); box-shadow:var(--shadow-lg); padding:24px; overflow:auto; z-index:9; display:none }
 .drawer.open { display:block } .drawer .x { position:absolute; right:16px; top:12px; background:var(--card); color:var(--ink2); border:0; font-size:22px }
 .kv { display:grid; grid-template-columns:150px 1fr; gap:6px 12px; font-size:14px } .kv dt { color:var(--muted) } .kv dd { margin:0 }
+/* Response & Quotation, templates */
+dialog.big { max-width:1100px; width:94vw; height:90vh; padding:20px 24px; display:flex; flex-direction:column } dialog.big:not([open]) { display:none }
+dialog.big .x { position:absolute; right:12px; top:8px; background:transparent; color:var(--ink2); border:0; font-size:24px }
+dialog.big iframe { flex:1; width:100%; border:1px solid var(--line); border-radius:8px; margin-top:12px; background:#eef1f4 }
+.seg { display:inline-flex; border:1px solid var(--line3); border-radius:8px; overflow:hidden } .seg button { border:0; border-radius:0; background:var(--card); color:var(--ink2) }
+.seg button.on { background:var(--accent); color:var(--accent-ink) }
+a.btnlink { padding:7px 12px; border:1px solid var(--line3); border-radius:8px; color:var(--ink); font-size:13px } a.btnlink:hover { text-decoration:none; border-color:var(--accent) }
+.rscard { border:1px solid var(--line); border-radius:10px; padding:16px; background:var(--soft) }
+.rsteps { display:flex; margin:14px 0 6px; gap:0 } .rsteps span { flex:1; text-align:center; padding:8px 6px; font-size:13px; border:1px solid var(--line); margin-right:-1px; background:var(--card); color:var(--muted) }
+.rsteps span:first-child { border-radius:8px 0 0 8px } .rsteps span:last-child { border-radius:0 8px 8px 0 } .rsteps small { display:block; font-size:11px }
+.rsteps .done { background:var(--g-soft); color:var(--g); font-weight:500 } .rsteps .cur { background:var(--accent-soft); color:var(--accent); font-weight:600; border-color:var(--accent); z-index:1 }
+.dd { position:relative } .ddm { display:none; position:absolute; right:0; top:110%; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:var(--shadow-lg); z-index:3; min-width:170px }
+.dd.open .ddm { display:block } .ddm a { display:block; padding:9px 14px; color:var(--ink) } .ddm a:hover { background:var(--hover); text-decoration:none }
+.form2 { display:grid; grid-template-columns:150px 1fr; gap:8px 14px; align-items:center } .form2 label { color:var(--ink2); font-size:13px } .form2 textarea { width:100%; font:13px/1.5 var(--sans) }
+.tplgrid { display:grid; grid-template-columns:280px 1fr; gap:16px; align-items:start } @media (max-width:1000px) { .tplgrid { grid-template-columns:1fr } }
+.tplitem { display:block; padding:10px 12px; border:1px solid transparent; border-radius:8px; color:var(--ink); margin-bottom:4px } .tplitem:hover { background:var(--hover); text-decoration:none }
+.tplitem.on { border-color:var(--accent); background:var(--accent-soft) }
+.sec { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:10px; background:var(--card) } .sec.off { opacity:.55 } .sec textarea { width:100%; margin-top:8px; font:13px/1.5 var(--sans) }
+.sec .num { width:26px; height:26px; border-radius:50%; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; font-weight:600; font-size:12px }
+button.sm { padding:4px 9px } .pill { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line3); border-radius:16px; padding:4px 12px; font-size:13px }
+.phs { margin:10px 0 2px; display:flex; flex-wrap:wrap; gap:5px; align-items:center } .chip { font:11px var(--mono); padding:2px 7px; border-radius:6px; background:var(--soft); color:var(--ink2); border:1px solid var(--line) }
+.chip:hover { border-color:var(--accent); color:var(--accent) }
 </style>
 </head>
 <body>
@@ -155,6 +177,7 @@ button:disabled { opacity:.45; cursor:not-allowed }
 
 <script src="/static/studio.js"></script>
 <script src="/static/admin.js"></script>
+<script src="/static/responses.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 // Theme: light / dark (remembered; follows the system the first time), accent colours from the company logo
@@ -401,6 +424,7 @@ async function viewRfq(v) {
       <b>${esc(x.label.replace(/^\d\.\s*/, ""))}</b><small>${x.approval ? `${esc(x.approval.by)}, ${shortDate(x.approval.at)}` : x.state === "current" ? (x.overdue ? "overdue" : "now") : x.target_days ? `${x.target_days} day(s)` : ""}</small></div>`).join("")}</div>`;
   // the inline forms behind each check
   const forms = {
+    response: () => '<a href="#respPanel" onclick="document.getElementById(\'respPanel\').scrollIntoView({behavior:\'smooth\'});return false">Go to Response &amp; Quotation below ↓</a>',
     dispositions: () => '<a href="#reqs" onclick="document.getElementById(\'reqs\').scrollIntoView({behavior:\'smooth\'});return false">Go to the requirements below ↓</a>',
     load: () => '<a href="#config">Open Configuration → Load data</a>',
     work_card: () => w.work_cards && w.work_cards.length ? `<div class="row"><select id="wcSel" style="flex:1">${w.work_cards.map(c => `<option value="${esc(c.work_card_id)}">${esc(c.work_card_id)} · ${esc(c.part_family || "")} ${esc(c.description || "")}</option>`).join("")}</select><button data-do="wc">Copy into the process plan</button></div>` : "No work cards loaded yet: load them in Configuration → Load data.",
@@ -428,7 +452,7 @@ async function viewRfq(v) {
     <div id="wfMsg"></div>${prog}
     <div class="wfgrid"><div>
       ${w.no_bid ? `<div class="panel" style="border-color:var(--r)"><h2>Closed as No Bid</h2><p><b>${esc(w.no_bid.reason_code)}</b>: ${esc(w.no_bid.reason)}<br><small>by ${esc(w.no_bid.by)}, ${fmtDate(w.no_bid.at)}, at ${esc(w.no_bid.at_stage)}</small></p></div>`
-      : w.stage === "Submitted" ? `<div class="panel"><h2>Bid approved and submitted</h2><p>Every step is approved. Submission tracking and the bid package come next.</p></div>`
+      : w.stage === "Submitted" ? `<div class="panel"><h2>Bid approved and submitted</h2><p>Every step is approved. Send the approved response below, or record how it was submitted.</p></div>`
       : `<div class="panel stepcard"><div class="mono">Step ${step.number} of ${step.of}</div><h2 class="big">${esc(step.label)}</h2>
           <p class="meta">Approved by: <b>${esc(step.approver_group || "anyone on the RFQ team")}</b>${w.may_approve ? "" : ' <span class="tag critical">not you</span>'} · ${left(step.hours_left)}</p>
           <h3 class="sub2">Before you approve</h3><ul class="checks">${checkRows}</ul>
@@ -437,7 +461,7 @@ async function viewRfq(v) {
           <details class="more"><summary>Other actions: send back, No Bid</summary><div class="row" style="margin-top:10px">
             ${w.can_return_to.length ? `<select id="back">${w.can_return_to.map(s2 => `<option value="${s2}">Send back to ${esc(w.stages.find(x => x.stage === s2).label)}</option>`).join("")}</select><button class="plain" id="ret">Send back…</button>` : ""}
             <span style="flex:1"></span><select id="nbr">${w.settings.no_bid_reasons.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="danger" id="nb">No Bid…</button></div></details></div>`}
-      ${reqTable}
+      <div id="resp"></div>${reqTable}
     </div><div>
       <div class="panel"><h2>Journal</h2><textarea id="jt" rows="3" style="width:100%" placeholder="Notes for the team"></textarea>
         <label style="display:flex;gap:8px;font-size:13px;margin:8px 0"><input type="checkbox" id="jc"> I certify this entry contains no classified information</label>
@@ -445,6 +469,7 @@ async function viewRfq(v) {
       <div class="panel"><h2>History</h2><ul class="hist">${w.history.map(h => `<li><b>${esc(h.action.replaceAll("_", " "))}</b> ${esc(h.stage || h.to_stage || "")}${h.next_stage ? " → " + esc(h.next_stage) : ""} · ${esc(h.user)}
           <small>${fmtDate(h.at)}${h.reason ? " · " + esc(h.reason) : ""}${h.comment ? " · " + esc(h.comment) : ""}${h.reason_code ? " · " + esc(h.reason_code) : ""}${h.refs ? " · " + esc(h.refs.join(", ")) : ""}${h.work_card_id ? " · " + esc(h.work_card_id) : ""}${h.total_price != null ? " · total " + num(h.total_price, 2) : ""}${h.amount != null ? " · " + num(h.amount, 2) : ""}${h.date ? " · " + esc(h.date) : ""}</small></li>`).join("") || '<li class="empty">Nothing yet</li>'}</ul></div>
     </div></div>`;
+  if (typeof renderResponses === "function") await renderResponses(id, $("#resp"), () => viewRfq(v));
   const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
   on("#ok", () => { const u = who(); if (u) act("approve", {user: u, comment: $("#cmt").value}, `${step.label} approved`); });
   on("#ret", () => { const r2 = prompt("Why is it going back?"); if (!r2) return; const u = who(); if (u) act("return", {user: u, to_stage: $("#back").value, reason: r2}, "Sent back"); });

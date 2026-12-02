@@ -440,6 +440,7 @@ OPEN_PATHS = ("/login", "/request-access", "/reset-passcode", "/api/auth/", "/ap
 API_MODULE = [  # (prefix, module, methods or None for all)
     ("/api/admin", "admin", None), ("/api/alerts", None, None), ("/api/branding", "configuration", {"PUT", "POST"}),
     ("/api/sourcing-events", "buy", None), ("/api/opportunities", "sell", None),
+    ("/api/response-templates", "configuration", {"POST", "PUT"}), ("/api/responses", "sell", None),
     ("/api/workflow/config/setup", "configuration", None), ("/api/workflow/config/propose", "configuration", None),
     ("/api/workflow/changes", None, None), ("/api/workflow/config", None, None), ("/api/workflow", "sell", None), ("/api/governance", "governance", None), ("/api/audit", "governance", None), ("/api/ai/calls", "governance", None),
     ("/api/ask", "ai", None), ("/api/ingest", "configuration", None),

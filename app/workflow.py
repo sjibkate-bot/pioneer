@@ -167,16 +167,20 @@ def _raw_checks(opp: dict, stage: str, p: access.Principal) -> list[dict]:
                 _check("prices_exist", bool(prices), ", ".join(f"total {p_.get('total_price'):,.2f}" for p_ in prices[-1:] if p_.get("total_price") is not None),
                        "price")]
     if stage == "Bid Approval":
-        return [_check("named_approver", True, "")]
+        from . import responses
+        r = responses.approved_for(oid)
+        return [_check("named_approver", True, ""),
+                _check("response_approved", bool(r), f"{r['_id']} approved by {r.get('approved_by')}" if r else "", "response")]
     return []
 
 
 def gate(opp: dict, stage: str, p: access.Principal) -> list[dict]:
     """The checks of `stage` as configured: required ones block approval, advisory ones only warn, off ones are skipped."""
+    from .workflow_config import CHECKS
     modes = settings()["check_modes"]
     out = []
     for c in _raw_checks(opp, stage, p):
-        m = modes.get(c["id"], "required")
+        m = modes.get(c["id"], CHECKS[c["id"]][3])
         if m == "off":
             continue
         out.append({**c, "mode": m, "warning": m == "advisory" and not c["ok"]})

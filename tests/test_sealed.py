@@ -64,6 +64,11 @@ WRITES = {
     ("POST", "/api/opportunities/{opportunity_id}/approve"),
     ("POST", "/api/opportunities/{opportunity_id}/return"), ("POST", "/api/opportunities/{opportunity_id}/no-bid"),
     ("POST", "/api/opportunities/{opportunity_id}/dispositions"), ("POST", "/api/opportunities/{opportunity_id}/journal"),
+    ("POST", "/api/response-templates"), ("PUT", "/api/response-templates/{template_id}"), ("POST", "/api/response-templates/{template_id}/default"),
+    ("POST", "/api/response-templates/{template_id}/archive"), ("POST", "/api/response-templates/{template_id}/preview"),
+    ("POST", "/api/opportunities/{opportunity_id}/responses"), ("POST", "/api/responses/{response_id}/submit"),
+    ("POST", "/api/responses/{response_id}/approve"), ("POST", "/api/responses/{response_id}/return"),
+    ("POST", "/api/responses/{response_id}/send"), ("POST", "/api/responses/{response_id}/record-submission"),
 }
 
 
@@ -111,6 +116,8 @@ def _values() -> dict:
         "sha256": list(db.documents.distinct("sha256")),
         "name": ["admin.js", "studio.js", "plan", "filter", "clean", "enrich", "audit", "monitor"],
         "opportunity_id": ["OPP-2026-0147", "OPP-2026-2001", "NOPE"],
+        "template_id": ["TPL-001", "NOPE"],
+        "response_id": [d["_id"] for d in db.responses.find({}, {"_id": 1})] + ["NOPE"],
         "pid": [p["id"] for p in json.loads(c.get("/api/governance/products").text)],
     }
 
