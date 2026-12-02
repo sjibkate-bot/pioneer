@@ -155,3 +155,54 @@ def test_deadline_alerts_follow_need_to_know():
 def test_unknown_or_invisible_opportunity_is_404():
     assert c.get("/api/opportunities/NOPE/workflow").status_code == 404
     assert c.post("/api/opportunities/NOPE/approve", json={"user": "x"}).status_code == 404
+
+
+def _to_finance():
+    c.post(f"/api/opportunities/{OPP}/dispositions", json={"user": "engineer.one", "items": [
+        {"requirement_id": "R1", "disposition": "in-house", "evidence": "CAP-MF-01"},
+        {"requirement_id": "R2", "disposition": "in-house", "evidence": "CAP-NDT-02"}]})
+    upload(c, "plan.csv", [{"bid_version_id": "BV-W", "opportunity_id": OPP, "seq": 10, "work_card_id": "WC-1", "labor_hrs": 1.0}],
+           "process_plan_line", "Commercially confidential", opportunity_id=OPP)
+    upload(c, "bv.csv", [{"bid_version_id": "BV-W", "bid_id": "B-W", "opportunity_id": OPP, "version": 1, "delivery_commitment_date": "2027-05-28",
+                          "driving_constraint": "forging lead time"}], "bid_version", "Commercially confidential", opportunity_id=OPP)
+    for _ in range(4):
+        assert approve().status_code == 200
+    assert wf()["stage"] == "Finance"
+
+
+def test_cost_build_up_takes_many_lines_and_keeps_every_version():
+    _to_finance()
+    assert wf()["finance"] == {"costs": [], "total_cost": 0, "by_category": {}, "price": None, "margin": None, "margin_pct": None}
+    url = f"/api/opportunities/{OPP}/costs"
+    # all or nothing: one bad line saves none
+    bad = c.post(url, json={"user": "finance.one", "items": [{"category": "direct labor", "amount": 100}, {"category": "direct labor", "amount": "abc"}]})
+    assert bad.status_code == 409 and "Line 2" in bad.json()["detail"] and wf()["finance"]["costs"] == []
+    r = c.post(url, json={"user": "finance.one", "items": [
+        {"category": "direct labor", "amount": 2256, "basis": "hours x rate", "note": "48 h x 47.00"},
+        {"category": "raw material", "amount": 1450.5, "basis": "quote", "note": "forging quote Q-17"},
+        {"category": "direct labor", "amount": 300, "recurring": "non-recurring", "note": "first article"},
+        {"category": "direct labor", "amount": "", "note": ""}]})                   # an empty row is ignored
+    assert r.status_code == 200, r.text
+    c.post(url, json={"user": "finance.one", "category": "raw material", "amount": 50, "note": "packing"})   # single-line form still works
+    f = wf()["finance"]
+    assert [x["cost_element_id"] for x in f["costs"]] == [f"{OPP}-CE-00{i}" for i in range(1, 5)]
+    assert f["total_cost"] == 4056.5 and f["by_category"] == {"direct labor": 2556, "raw material": 1500.5}
+    # correct one line, remove another: both are new versions, the old ones stay as history
+    assert c.post(f"{url}/{OPP}-CE-001/update", json={"user": "finance.one", "amount": 2350}).status_code == 200
+    assert c.post(f"{url}/{OPP}-CE-004/remove", json={"user": "finance.one"}).status_code == 409   # needs a reason
+    assert c.post(f"{url}/{OPP}-CE-004/remove", json={"user": "finance.one", "reason": "in overheads"}).status_code == 200
+    assert c.post(f"{url}/{OPP}-CE-004/update", json={"user": "finance.one", "amount": 1}).status_code == 409
+    f = wf()["finance"]
+    assert len(f["costs"]) == 3 and f["total_cost"] == 4100.5
+    hist = list(get_db().records.find({"record_type": "cost_element", "cost_element_id": f"{OPP}-CE-001"}))
+    assert sorted(h["amount"] for h in hist) == [2256, 2350]
+    # a new line after the removal gets a fresh number, never a reused one
+    c.post(url, json={"user": "finance.one", "items": [{"category": "raw material", "amount": 10}]})
+    assert wf()["finance"]["costs"][-1]["cost_element_id"] == f"{OPP}-CE-005"
+    # price and margin
+    c.post(f"/api/opportunities/{OPP}/price", json={"user": "finance.one", "total_price": 5000})
+    f = wf()["finance"]
+    assert f["price"]["total_price"] == 5000 and f["margin"] == round(5000 - 4110.5, 2) and f["margin_pct"] == 17.8
+    acts = [e["action"] for e in get_db().audit.find({"action": {"$regex": "^workflow_cost"}})]
+    assert acts.count("workflow_cost_added") == 3 and "workflow_cost_changed" in acts and "workflow_cost_removed" in acts
+    assert approve().status_code == 200 and wf()["stage"] == "Bid Approval"

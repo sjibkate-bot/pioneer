@@ -99,6 +99,7 @@ button:disabled { opacity:.45; cursor:not-allowed }
 .stepper .st.done { background:var(--g-soft) } .stepper .st.done b::before { content:"✓ "; color:var(--g) }
 .stepper .st.current { background:var(--accent-soft); border-color:var(--accent); z-index:1 } .stepper .st.current b { color:var(--accent) }
 .stepper .st.stopped { background:var(--r-soft) } .stepper .st .late { color:var(--r); font-weight:600 }
+#finPanel table.costs td, #finPanel table.costs th { vertical-align:middle } #finPanel tr.tot td { border-top:2px solid var(--line3) } #finPanel tr.newcost td { background:var(--soft) }
 .checks { list-style:none; padding:0; margin:0 0 14px } .checks li { padding:8px 0; border-bottom:1px solid var(--line2); display:flex; gap:10px }
 .checks .i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; flex:none; font-size:12px; font-weight:700 }
 .checks .ok .i { background:var(--g-soft); color:var(--g) } .checks .no .i { background:var(--r-soft); color:var(--r) } .checks .warn .i { background:var(--a-soft); color:var(--a) }
@@ -225,7 +226,7 @@ const post = (p, body) => fetch(p, {method: "POST", headers: {"Content-Type": "a
 const tcase = t => /[a-z]/.test(String(t)) ? t : String(t).toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 const head = (eyebrow, title, sub) => `<div class="titlebar"><h1>${tcase(title)}</h1>${sub ? `<div class="mono">${sub}</div>` : ""}</div>`;
 const closeDrawer = () => $("#drawer").classList.remove("open");
-const fmtDur = h => h >= 48 ? `${Math.floor(h / 24)} days` : h >= 24 ? `1 day ${Math.round(h - 24)} h` : `${Math.max(0, Math.round(h))} h`;
+const fmtDur = h => h >= 48 ? `${Math.floor(h / 24)} days` : h >= 24 ? (Math.round(h - 24) ? `1 day ${Math.round(h - 24)} h` : "1 day") : `${Math.max(0, Math.round(h))} h`;
 const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
 let ME = {};
 
@@ -409,6 +410,65 @@ async function viewWorkflowConfig(v) {
   const rj = $("#rej"); if (rj) rj.onclick = () => { const why = prompt("Why is the change rejected?"); if (!why) return; const u = who(); if (u) run(`/api/workflow/changes/${prop.version}/reject`, {user: u, reason: why}); };
 }
 
+// ------------------------------------------------------------------ cost build-up and price (Finance)
+const BASES = [["hours x rate", "hours × rate"], ["qty x unit cost", "qty × unit cost"], ["quote", "supplier quote"]];
+function costRow(w, c) {
+  c = c || {};
+  return `<tr class="newcost"><td><select data-f="category">${w.settings.cost_categories.map(x => `<option ${c.category === x ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></td>
+    <td><select data-f="recurring"><option value="recurring">recurring</option><option value="non-recurring" ${c.recurring === "non-recurring" ? "selected" : ""}>non-recurring</option></select></td>
+    <td><select data-f="basis">${BASES.map(([k, l]) => `<option value="${k}" ${c.basis === k ? "selected" : ""}>${l}</option>`).join("")}</select></td>
+    <td><input data-f="note" placeholder="Based on: rate, hours, quote ref …" value="${esc(c.lineage_ref || "")}" style="width:100%"></td>
+    <td><input data-f="amount" type="number" min="0" step="0.01" placeholder="0.00" value="${c.amount ?? ""}" style="width:120px;text-align:right"></td>
+    <td style="white-space:nowrap">${c.cost_element_id ? `<button class="plain" data-csave="${esc(c.cost_element_id)}">Save</button> <button class="plain" data-ccancel>Cancel</button>` : '<button class="plain" data-cdel title="Remove this row">✕</button>'}</td></tr>`;
+}
+function finPanel(w) {
+  const f = w.finance; if (!f) return "";
+  const ed = w.finance_editable, pr = f.price || {};
+  const lines = f.costs.map(c => `<tr data-line="${esc(c.cost_element_id)}"><td>${esc(c.category)}<span class="sub">${esc(c.cost_element_id)}</span></td><td>${esc(c.recurring || "")}</td>
+      <td>${esc((BASES.find(b => b[0] === c.basis) || [, c.basis || ""])[1])}</td><td class="long">${esc(c.lineage_ref || "")}</td><td style="text-align:right">${num(c.amount, 2)}</td>
+      <td style="white-space:nowrap">${ed ? `<button class="plain" data-cedit="${esc(c.cost_element_id)}">Edit</button> <button class="plain" data-crem="${esc(c.cost_element_id)}">Remove</button>` : ""}</td></tr>`).join("");
+  const cats = Object.entries(f.by_category || {});
+  return `<div class="panel" id="finPanel"><h2>Cost build-up · ${f.costs.length} line${f.costs.length === 1 ? "" : "s"}</h2>
+    <table class="costs"><tr><th>Category</th><th>Type</th><th>Basis</th><th>Based on</th><th style="text-align:right">Amount (USD)</th><th></th></tr>
+      ${lines || '<tr><td colspan="6" class="empty">No cost lines yet</td></tr>'}
+      ${ed ? `<tbody id="newCosts">${costRow(w)}${costRow(w)}${costRow(w)}</tbody>` : ""}
+      <tr class="tot"><td colspan="4"><b>Total cost</b>${cats.length > 1 ? `<span class="sub">${cats.map(([k, a]) => `${esc(k)} ${num(a, 2)}`).join(" · ")}</span>` : ""}</td>
+        <td style="text-align:right"><b id="costTot">${num(f.total_cost, 2)}</b><span class="sub" id="costNew"></span></td><td></td></tr></table>
+    ${ed ? `<div class="row" style="margin-top:10px"><button class="plain" id="cAddRow">+ Add line</button><button class="plain" id="cAdd5">+ 5 lines</button><span style="flex:1"></span><button id="cSave">Save new lines</button></div>` : ""}
+    <h2 style="margin-top:22px">Price${f.price ? ` · total ${num(pr.total_price, 2)}` : ""}</h2>
+    ${f.price ? `<p class="meta" style="margin:0 0 10px">Cost ${num(f.total_cost, 2)} · price ${num(pr.total_price, 2)} · margin <b style="color:var(--${f.margin < 0 ? "r" : "g"})">${num(f.margin, 2)} (${f.margin_pct ?? "—"}%)</b>${pr.first_unit_price != null ? ` · first unit ${num(pr.first_unit_price, 2)}` : ""}${pr.additional_unit_price != null ? ` · additional units ${num(pr.additional_unit_price, 2)}` : ""}</p>` : '<p class="meta" style="margin:0 0 10px">No price yet.</p>'}
+    ${ed ? `<div class="row"><input id="pTot" type="number" min="0" step="0.01" placeholder="Total price" value="${pr.total_price ?? ""}" style="width:140px"><input id="pFirst" type="number" min="0" step="0.01" placeholder="First unit" value="${pr.first_unit_price ?? ""}" style="width:120px">
+      <input id="pAdd" type="number" min="0" step="0.01" placeholder="Additional units" value="${pr.additional_unit_price ?? ""}" style="width:140px"><input id="pMargin" type="number" step="0.1" placeholder="Margin %" value="${pr.margin_pct ?? ""}" style="width:100px">
+      <button class="plain" id="pFromMargin" title="Total price = total cost ÷ (1 − margin %)">Price from margin</button><button data-do="price">${f.price ? "Update price" : "Save price"}</button></div>` : ""}</div>`;
+}
+function wireFinance(w, v, who, act, msg) {
+  if (!w.finance_editable) return;
+  const body = $("#newCosts"), tot = w.finance.total_cost;
+  const items = () => [...body.querySelectorAll("tr.newcost")].map(tr => Object.fromEntries([...tr.querySelectorAll("[data-f]")].map(x => [x.dataset.f, x.value.trim()])))
+    .filter(i => i.amount !== "" || i.note !== "");
+  const recalc = () => { const add = items().reduce((t, i) => t + (+i.amount || 0), 0);
+    $("#costNew").textContent = add ? `+ ${num(add, 2)} new = ${num(tot + add, 2)}` : ""; $("#cSave").textContent = `Save ${items().length || ""} new line${items().length === 1 ? "" : "s"}`.replace("  ", " "); };
+  const wire = () => { body.querySelectorAll("[data-cdel]").forEach(b => b.onclick = () => { b.closest("tr").remove(); if (!body.children.length) body.insertAdjacentHTML("beforeend", costRow(w)); wire(); recalc(); });
+    body.querySelectorAll("input,select").forEach(x => x.oninput = recalc); };
+  wire(); recalc();
+  $("#cAddRow").onclick = () => { body.insertAdjacentHTML("beforeend", costRow(w)); wire(); body.lastElementChild.querySelector("[data-f=amount]").focus(); };
+  $("#cAdd5").onclick = () => { for (let i = 0; i < 5; i++) body.insertAdjacentHTML("beforeend", costRow(w)); wire(); };
+  body.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("input")) { e.preventDefault(); const tr = e.target.closest("tr");
+    if (tr === body.lastElementChild) { body.insertAdjacentHTML("beforeend", costRow(w)); wire(); } tr.nextElementSibling.querySelector("[data-f=amount]").focus(); } });
+  $("#cSave").onclick = () => { const it = items(); if (!it.length) { msg("Enter at least one cost line with an amount", true); return; }
+    const u = who(); if (u) act("costs", {user: u, items: it}, `${it.length} cost line${it.length === 1 ? "" : "s"} saved`); };
+  v.querySelectorAll("[data-cedit]").forEach(b => b.onclick = () => { const id = b.dataset.cedit, tr = b.closest("tr");
+    const c = w.finance.costs.find(x => x.cost_element_id === id); tr.outerHTML = costRow(w, c);
+    const row = v.querySelector(`[data-csave="${CSS.escape(id)}"]`).closest("tr");
+    row.querySelector("[data-ccancel]").onclick = () => viewRfq(v);
+    row.querySelector("[data-csave]").onclick = () => { const ch = Object.fromEntries([...row.querySelectorAll("[data-f]")].map(x => [x.dataset.f, x.value.trim()]));
+      const u = who(); if (u) act(`costs/${encodeURIComponent(id)}/update`, {user: u, ...ch}, `${id} updated`); }; });
+  v.querySelectorAll("[data-crem]").forEach(b => b.onclick = () => { const r = prompt(`Why is ${b.dataset.crem} removed?`); if (!r) return;
+    const u = who(); if (u) act(`costs/${encodeURIComponent(b.dataset.crem)}/remove`, {user: u, reason: r}, `${b.dataset.crem} removed`); });
+  $("#pFromMargin").onclick = () => { const m = +$("#pMargin").value; if (!$("#pMargin").value || m >= 100) { $("#pMargin").focus(); return; }
+    const cost = tot + items().reduce((t, i) => t + (+i.amount || 0), 0); $("#pTot").value = (cost / (1 - m / 100)).toFixed(2); };
+}
+
 // ------------------------------------------------------------------ bid workflow for one request
 async function viewRfq(v) {
   const id = decodeURIComponent(location.hash.split("/")[1] || "");
@@ -429,10 +489,8 @@ async function viewRfq(v) {
     load: () => '<a href="#config">Open Configuration → Load data</a>',
     work_card: () => w.work_cards && w.work_cards.length ? `<div class="row"><select id="wcSel" style="flex:1">${w.work_cards.map(c => `<option value="${esc(c.work_card_id)}">${esc(c.work_card_id)} · ${esc(c.part_family || "")} ${esc(c.description || "")}</option>`).join("")}</select><button data-do="wc">Copy into the process plan</button></div>` : "No work cards loaded yet: load them in Configuration → Load data.",
     delivery: () => `<div class="row"><input type="date" id="dlDate"><input id="dlWhy" style="flex:1" placeholder="What drives the date, e.g. forging lead time 77 days"><button data-do="dl">Save delivery commitment</button></div>`,
-    costs: () => `<div class="row"><select id="cCat">${w.settings.cost_categories.map(x => `<option>${esc(x)}</option>`).join("")}</select><input id="cAmt" type="number" min="0" step="0.01" placeholder="Amount (USD)" style="width:140px">
-      <select id="cBasis"><option value="hours x rate">hours × rate</option><option value="qty x unit cost">qty × unit cost</option><option value="quote">supplier quote</option></select><input id="cNote" placeholder="Based on (rate, quote …)" style="flex:1"><button data-do="cost">Add cost</button></div>`,
-    price: () => `<div class="row"><input id="pTot" type="number" min="0" step="0.01" placeholder="Total price" style="width:140px"><input id="pFirst" type="number" min="0" step="0.01" placeholder="First unit" style="width:120px">
-      <input id="pAdd" type="number" min="0" step="0.01" placeholder="Additional units" style="width:140px"><input id="pMargin" type="number" step="0.1" placeholder="Margin %" style="width:100px"><button data-do="price">Save price</button></div>`};
+    costs: () => '<a href="#finPanel" onclick="document.getElementById(\'finPanel\').scrollIntoView({behavior:\'smooth\'});return false">Enter the cost lines in the Cost build-up below ↓</a>',
+    price: () => '<a href="#finPanel" onclick="document.getElementById(\'finPanel\').scrollIntoView({behavior:\'smooth\'});return false">Set the price below the cost build-up ↓</a>'};
   const shown = new Set();
   const checkRows = w.checks.map(c => { const f = !c.ok && c.action && !shown.has(c.action) && forms[c.action]; if (f) shown.add(c.action);
     return `<li class="${c.ok ? "ok" : c.warning ? "warn" : "no"}"><span class="i">${c.ok ? "✓" : c.warning ? "!" : "✗"}</span><div style="flex:1">${esc(c.text)}
@@ -461,7 +519,7 @@ async function viewRfq(v) {
           <details class="more"><summary>Other actions: send back, No Bid</summary><div class="row" style="margin-top:10px">
             ${w.can_return_to.length ? `<select id="back">${w.can_return_to.map(s2 => `<option value="${s2}">Send back to ${esc(w.stages.find(x => x.stage === s2).label)}</option>`).join("")}</select><button class="plain" id="ret">Send back…</button>` : ""}
             <span style="flex:1"></span><select id="nbr">${w.settings.no_bid_reasons.map(x => `<option>${esc(x)}</option>`).join("")}</select><button class="danger" id="nb">No Bid…</button></div></details></div>`}
-      <div id="resp"></div>${reqTable}
+      ${finPanel(w)}<div id="resp"></div>${reqTable}
     </div><div>
       <div class="panel"><h2>Journal</h2><textarea id="jt" rows="3" style="width:100%" placeholder="Notes for the team"></textarea>
         <label style="display:flex;gap:8px;font-size:13px;margin:8px 0"><input type="checkbox" id="jc"> I certify this entry contains no classified information</label>
@@ -477,8 +535,8 @@ async function viewRfq(v) {
   v.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { const u = who(); if (!u) return; const d = b.dataset.do;
     if (d === "wc") act("process-plan", {user: u, work_card_id: $("#wcSel").value}, "Work card copied into the process plan");
     if (d === "dl") act("delivery", {user: u, date: $("#dlDate").value, constraint: $("#dlWhy").value}, "Delivery commitment saved");
-    if (d === "cost") act("costs", {user: u, category: $("#cCat").value, amount: $("#cAmt").value, basis: $("#cBasis").value, note: $("#cNote").value}, "Cost added");
     if (d === "price") act("price", {user: u, total_price: $("#pTot").value, first_unit_price: $("#pFirst").value, additional_unit_price: $("#pAdd").value, margin_pct: $("#pMargin").value}, "Price saved"); });
+  if (w.finance) wireFinance(w, v, who, act, msg);
   on("#allIn", () => v.querySelectorAll("[data-req]").forEach(x => { if (!x.value) x.value = "in-house"; }));
   on("#saveDisp", () => {
     const items = [...v.querySelectorAll("[data-req]")].filter(x => x.value).map(x => { const why = v.querySelector(`[data-why="${CSS.escape(x.dataset.req)}"]`).value.trim();

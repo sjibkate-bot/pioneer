@@ -263,7 +263,7 @@ Stages: `New` (Received) → `Review` → `Engineering` → `Production` → `Fi
 
 | Call | |
 |---|---|
-| `GET /api/opportunities/{id}/workflow` | `{stage, status, due_at, stages: [{stage, label, state (done / current / todo / stopped), entered_at, target_days, due_by, overdue, approval}], checks: [{ok, warning, text, detail}], can_approve, can_return_to[], requirements (Received to Engineering), no_bid, history, settings}` |
+| `GET /api/opportunities/{id}/workflow` | `{stage, status, due_at, stages: [{stage, label, state (done / current / todo / stopped), entered_at, target_days, due_by, overdue, approval}], checks: [{ok, warning, text, detail}], can_approve, can_return_to[], requirements (Received to Engineering), finance (Finance to Submitted: `{costs[], total_cost, by_category, price, margin, margin_pct}`), finance_editable, no_bid, history, settings}` |
 | `POST /api/opportunities/{id}/approve` | `{user, comment?}`. `409` with the failing checks in `detail`. |
 | `POST /api/opportunities/{id}/return` | `{user, to_stage, reason}`. Clears that stage's approval and later ones. |
 | `POST /api/opportunities/{id}/no-bid` | `{user, reason_code, reason}`; codes in `settings.no_bid_reasons` |
@@ -273,6 +273,8 @@ Stages: `New` (Received) → `Review` → `Engineering` → `Production` → `Fi
 | `POST /api/opportunities/{id}/process-plan` | Engineering: `{user, work_card_id}` copies a work card's operations into the plan (labour = run × crew) |
 | `POST /api/opportunities/{id}/delivery` | Production: `{user, date, constraint}` |
 | `POST /api/opportunities/{id}/costs` · `/price` | Finance: `{user, category, amount, basis?, note?}` · `{user, total_price, first_unit_price?, additional_unit_price?, quantity?, margin_pct?}` |
+| `POST /api/opportunities/{id}/costs` (several) | Finance, many lines in one save: `{user, items: [{category, amount, basis?, recurring?, note?}, ...]}`. All or nothing; an error names the line; empty rows are ignored. Ids continue from the highest used (`{id}-CE-001`, …) |
+| `POST /api/opportunities/{id}/costs/{cost_element_id}/update` · `/remove` | Correct a line `{user, amount?, category?, basis?, recurring?, note?}` · take it out `{user, reason}`. Both write a new version; the old one stays as history. Removed lines leave the totals and the Finance checks. Not after Submitted or No Bid |
 
 The view also carries `step {number, of, label, approver_group, hours_left}`, `blocking[]` (required checks not met), `may_approve` (the user is in the stage's approver group), and per check `id`, `mode` (required / advisory), `help` and `action` (which inline form fixes it: `dispositions`, `work_card`, `delivery`, `costs`, `price`, `load`).
 

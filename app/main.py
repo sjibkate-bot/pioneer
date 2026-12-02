@@ -896,10 +896,26 @@ def opportunity_delivery(opportunity_id: str, body: dict = Body(...)):
 
 @app.post("/api/opportunities/{opportunity_id}/costs")
 def opportunity_costs(opportunity_id: str, body: dict = Body(...)):
-    """Finance: body {user, category, amount, basis?, recurring?, note?}."""
+    """Finance: one line {user, category, amount, basis?, recurring?, note?} or several {user, items: [{...}, ...]} (all or nothing)."""
     from . import workflow
+    if isinstance(body.get("items"), list):
+        return _wf(workflow.add_costs, opportunity_id, body["items"], body.get("user") or "")
     return _wf(workflow.add_cost, opportunity_id, body.get("category") or "", body.get("amount"), body.get("basis") or "",
                body.get("note") or "", body.get("user") or "", body.get("recurring") or "recurring")
+
+
+@app.post("/api/opportunities/{opportunity_id}/costs/{cost_element_id}/update")
+def opportunity_cost_update(opportunity_id: str, cost_element_id: str, body: dict = Body(...)):
+    """Correct a cost line: {user, amount?, category?, basis?, recurring?, note?}. A new version; the old one stays as history."""
+    from . import workflow
+    return _wf(workflow.update_cost, opportunity_id, cost_element_id, body, body.get("user") or "")
+
+
+@app.post("/api/opportunities/{opportunity_id}/costs/{cost_element_id}/remove")
+def opportunity_cost_remove(opportunity_id: str, cost_element_id: str, body: dict = Body(...)):
+    """Take a cost line out: {user, reason}. Kept as a 'removed' version, never deleted."""
+    from . import workflow
+    return _wf(workflow.remove_cost, opportunity_id, cost_element_id, body.get("reason") or "", body.get("user") or "")
 
 
 @app.post("/api/opportunities/{opportunity_id}/price")

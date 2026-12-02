@@ -159,7 +159,7 @@ def _raw_checks(opp: dict, stage: str, p: access.Principal) -> list[dict]:
                        "delivery"),
                 _check("material_planned", bool(mats), f"{len(mats)} material line(s)" if mats else "", "load")]
     if stage == "Finance":
-        prices, costs = _records("price_line", oid, p), _records("cost_element", oid, p)
+        prices, costs = _records("price_line", oid, p), [c for c in _records("cost_element", oid, p) if c.get("status") != "removed"]
         missing = [c.get("cost_element_id") for c in costs if c.get("amount") is None]
         total = sum(c.get("amount") or 0 for c in costs)
         return [_check("costs_exist", bool(costs), f"{len(costs)} cost element(s), {total:,.2f} in total" if costs else "", "costs"),
@@ -224,6 +224,8 @@ def view(opp_id: str) -> dict:
             "work_cards": _work_cards(p) if open_now and st["stage"] == "Engineering" else None,
             "can_return_to": [s for s in STAGES[1:STAGES.index(st["stage"])]] if open_now else [],
             "requirements": requirements_view(opp_id, p) if st["stage"] in ("New", "Review", "Engineering") else None,
+            "finance": finance_view(opp_id, p) if st["stage"] in ("Finance", "Bid Approval", "Submitted") else None,
+            "finance_editable": open_now and st["stage"] in ("Finance", "Bid Approval"),
             "history": list(reversed(st.get("history") or []))[:50], "settings": cfg}
 
 
@@ -424,28 +426,120 @@ COST_CATEGORIES = ["raw material", "sub-component", "purchased part", "consumabl
                    "heat treat/finish", "tooling & fixtures", "machine depreciation", "subcontract", "other"]
 
 
-def add_cost(opp_id: str, category: str, amount, basis: str, note: str, user: str, recurring: str = "recurring") -> dict:
-    """Finance: one cost element, traceable to what it is based on."""
-    user = _require(user)
-    if category not in COST_CATEGORIES:
-        raise ValueError("Choose a cost category")
+BASES = ("hours x rate", "qty x unit cost", "quote")
+
+
+def _cost_item(it: dict, n: int) -> dict:
+    """One validated cost line from the screen, or ValueError naming the line."""
+    where = f"Line {n}: "
+    if (it.get("category") or "") not in COST_CATEGORIES:
+        raise ValueError(where + "choose a cost category")
     try:
-        amount = float(amount)
+        amount = float(it.get("amount"))
     except (TypeError, ValueError):
-        raise ValueError("The amount must be a number")
+        raise ValueError(where + "the amount must be a number")
     if amount < 0:
-        raise ValueError("The amount can't be negative")
+        raise ValueError(where + "the amount can't be negative")
+    rec = it.get("recurring") or "recurring"
+    return {"category": it["category"], "amount": amount, "recurring": rec if rec in ("recurring", "non-recurring") else "recurring",
+            "basis": it.get("basis") if it.get("basis") in BASES else None, "lineage_ref": (it.get("note") or "").strip()[:300] or "entered on the workflow screen"}
+
+
+def _open_for_costs(opp: dict) -> None:
+    st = _state(opp)
+    if st.get("no_bid") or st["stage"] not in OPEN:
+        raise ValueError("The cost build-up can't change once the bid is submitted or closed as No Bid")
+
+
+def costs(opp_id: str, p: access.Principal) -> list[dict]:
+    """The current cost lines (latest version of each; removed ones left out), in the order entered."""
+    rows = [c for c in _records("cost_element", opp_id, p) if c.get("status") != "removed"]
+    return sorted(rows, key=lambda c: str(c.get("cost_element_id")))
+
+
+def add_costs(opp_id: str, items: list, user: str) -> dict:
+    """Finance: one or more cost lines in one save, each traceable to what it is based on. All or nothing."""
+    user = _require(user)
+    items = [i for i in (items or []) if any(str(i.get(k) or "").strip() for k in ("amount", "note"))]
+    if not items:
+        raise ValueError("Enter at least one cost line with an amount")
+    clean = [_cost_item(it, n) for n, it in enumerate(items, 1)]
     p = access.principal()
     opp = _opportunity(opp_id, p)
+    _open_for_costs(opp)
     bv = _bid_version(opp_id, p)
-    n = get_db().records.count_documents({"record_type": "cost_element", "opportunity_id": opp_id}) + 1
-    _write("cost_element", [{"cost_element_id": f"{opp_id}-CE-{n:03d}", "bid_version_id": bv["bid_version_id"], "opportunity_id": opp_id,
-                             "category": category, "recurring": recurring if recurring in ("recurring", "non-recurring") else "recurring",
-                             "basis": basis if basis in ("hours x rate", "qty x unit cost", "quote") else None, "amount": amount,
-                             "currency": "USD", "lineage_ref": (note or "").strip() or "entered on the workflow screen"}],
-           opp, opp.get("classification"), user)
-    _logged(opp, user, "cost_added", category=category, amount=amount)
+    ids = [str(r.get("cost_element_id") or "") for r in get_db().records.find({"record_type": "cost_element", "opportunity_id": opp_id}, {"cost_element_id": 1})]
+    nums = [int(x.rsplit("-", 1)[-1]) for x in ids if x.startswith(f"{opp_id}-CE-") and x.rsplit("-", 1)[-1].isdigit()]
+    start = max(nums or [0]) + 1
+    rows = [{"cost_element_id": f"{opp_id}-CE-{start + i:03d}", "bid_version_id": bv["bid_version_id"], "opportunity_id": opp_id,
+             "currency": "USD", "status": "active", **c} for i, c in enumerate(clean)]
+    _write("cost_element", rows, opp, opp.get("classification"), user)
+    _logged(opp, user, "cost_added", lines=len(rows), amount=round(sum(r["amount"] for r in rows), 2),
+            category=rows[0]["category"] if len(rows) == 1 else f"{len(rows)} lines")
     return view(opp_id)
+
+
+def add_cost(opp_id: str, category: str, amount, basis: str, note: str, user: str, recurring: str = "recurring") -> dict:
+    return add_costs(opp_id, [{"category": category, "amount": amount, "basis": basis, "note": note, "recurring": recurring}], user)
+
+
+def _cost_line(opp_id: str, cost_element_id: str, p: access.Principal) -> dict:
+    cur = next((c for c in _records("cost_element", opp_id, p) if c.get("cost_element_id") == cost_element_id), None)
+    if not cur or cur.get("status") == "removed":
+        raise ValueError(f"No cost line {cost_element_id} on this RFQ")
+    return cur
+
+
+_COST_FIELDS = ("cost_element_id", "bid_version_id", "opportunity_id", "category", "recurring", "basis", "amount", "currency", "rate_ref", "lineage_ref")
+
+
+def update_cost(opp_id: str, cost_element_id: str, changes: dict, user: str) -> dict:
+    """Correct a cost line: a new version of it (the old one is kept as history)."""
+    user = _require(user)
+    p = access.principal()
+    opp = _opportunity(opp_id, p)
+    _open_for_costs(opp)
+    cur = _cost_line(opp_id, cost_element_id, p)
+    merged = {"category": cur.get("category"), "amount": cur.get("amount"), "recurring": cur.get("recurring"), "basis": cur.get("basis"),
+              "note": cur.get("lineage_ref"), **{k: v for k, v in (changes or {}).items() if k in ("category", "amount", "recurring", "basis", "note")}}
+    clean = _cost_item(merged, 1)
+    row = {**{k: cur.get(k) for k in _COST_FIELDS}, **clean, "status": "active"}
+    _write("cost_element", [row], opp, cur.get("classification") or opp.get("classification"), user)
+    _logged(opp, user, "cost_changed", cost_element_id=cost_element_id, amount=clean["amount"], previous=cur.get("amount"))
+    return view(opp_id)
+
+
+def remove_cost(opp_id: str, cost_element_id: str, reason: str, user: str) -> dict:
+    """Take a cost line out of the build-up, with the reason (kept as a 'removed' version, never deleted)."""
+    user = _require(user)
+    if not (reason or "").strip():
+        raise ValueError("Say why the cost line is removed")
+    p = access.principal()
+    opp = _opportunity(opp_id, p)
+    _open_for_costs(opp)
+    cur = _cost_line(opp_id, cost_element_id, p)
+    row = {**{k: cur.get(k) for k in _COST_FIELDS}, "status": "removed", "removed_reason": reason.strip()[:300]}
+    _write("cost_element", [row], opp, cur.get("classification") or opp.get("classification"), user)
+    _logged(opp, user, "cost_removed", cost_element_id=cost_element_id, amount=cur.get("amount"), reason=reason.strip())
+    return view(opp_id)
+
+
+def finance_view(opp_id: str, p: access.Principal) -> dict:
+    """The cost build-up and the price, with the margin they give."""
+    lines = costs(opp_id, p)
+    total = round(sum(float(c.get("amount") or 0) for c in lines), 2)
+    by_cat: dict = {}
+    for c in lines:
+        by_cat[c.get("category")] = round(by_cat.get(c.get("category"), 0) + float(c.get("amount") or 0), 2)
+    prices = sorted(_records("price_line", opp_id, p), key=lambda x: _utc(x.get("ingested_at")) or now())
+    price = prices[-1] if prices else None
+    tp = float(price["total_price"]) if price and price.get("total_price") is not None else None
+    return {"costs": [{k: c.get(k) for k in ("cost_element_id", "category", "recurring", "basis", "amount", "currency", "lineage_ref", "entered_by")}
+                      for c in lines],
+            "total_cost": total, "by_category": by_cat,
+            "price": {k: price.get(k) for k in ("total_price", "first_unit_price", "additional_unit_price", "quantity_break", "margin_pct")} if price else None,
+            "margin": round(tp - total, 2) if tp is not None else None,
+            "margin_pct": round((tp - total) / tp * 100, 1) if tp else None}
 
 
 def set_price(opp_id: str, total_price, first_unit_price, additional_unit_price, quantity, margin_pct, user: str) -> dict:
