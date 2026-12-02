@@ -23,7 +23,8 @@
 [data-theme="dark"] .mini .g, [data-theme="dark"] .mini .a, [data-theme="dark"] .mini .r { border-color:transparent }
 [data-theme="dark"] .banner.ok { border-color:#24513a } [data-theme="dark"] .banner.wait { border-color:#5c4a17 } [data-theme="dark"] .banner.info { border-color:#2b4566 }
 .brand { display:flex; align-items:center; gap:12px; text-decoration:none !important } .brand img { height:34px; max-width:140px; object-fit:contain }
-.themebtn { background:transparent; color:var(--ink2); border:1px solid var(--line3); border-radius:16px; padding:4px 12px; font-size:13px }
+.themebtn, .menubtn { width:38px; height:38px; flex:none; display:grid; place-items:center; padding:0; background:var(--card); color:var(--ink2); border:1px solid var(--line3); border-radius:8px; font-size:17px; line-height:1; font-weight:400 }
+.themebtn:hover, .menubtn:hover { border-color:var(--accent); color:var(--accent); filter:none } .menubtn { display:none }
 .swatch { display:inline-block; width:28px; height:28px; border-radius:6px; border:1px solid var(--line3); vertical-align:middle; margin-right:6px }
 
 * { box-sizing:border-box }
@@ -41,7 +42,7 @@ nav a.on { background:var(--accent-soft); color:var(--accent); font-weight:600 }
 .alertbar { padding:6px 28px; background:var(--card); border-bottom:1px solid var(--line); color:var(--critical); display:flex; gap:8px; align-items:center; font-size:12px }
 .alertbar .dot { width:7px; height:7px; border-radius:50%; background:var(--critical) }
 .alertbar.calm { color:var(--muted) } .alertbar.calm .dot { background:var(--good) } .alertbar a { color:inherit }
-main { max-width:1440px; margin:0 auto; padding:28px 28px 80px }
+main { max-width:none; margin:0; padding:28px clamp(14px, 2.2vw, 40px) 80px }
 .eyebrow { display:none }
 h1 { font-size:32px; line-height:1.15; margin:0 0 4px; font-weight:400; letter-spacing:-.01em }
 .titlebar { margin-bottom:22px } .titlebar .mono { font-size:15px; color:var(--ink2) }
@@ -109,7 +110,7 @@ button:disabled { opacity:.45; cursor:not-allowed }
 .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:18px } @media (max-width:900px) { .kpis { grid-template-columns:repeat(2,1fr) } }
 .kpi { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 20px; cursor:pointer; text-align:left; color:var(--ink) }
 .kpi:hover, .kpi.on { border-color:var(--accent) } .kpi .l { color:var(--ink2); font-size:15px } .kpi .v { font-size:36px; font-weight:500; margin-top:4px } .kpi .s { color:var(--muted); font-size:12px }
-.board { display:grid; grid-template-columns:230px 1fr 290px; gap:16px; align-items:start } @media (max-width:1200px) { .board { grid-template-columns:200px 1fr } .board .right { grid-column:1 / -1 } }
+.board { display:grid; grid-template-columns:230px 1fr 290px; gap:16px; align-items:start } @media (max-width:1500px) { .board { grid-template-columns:210px 1fr } .board .right { grid-column:1 / -1 } }
 .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow) }
 .card h3 { margin:0; padding:16px 18px 10px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2) }
 .steps { padding:0 10px 12px } .step { display:block; width:100%; text-align:left; background:var(--card); color:var(--ink); border:1px solid transparent; border-radius:8px; padding:10px 12px; margin-bottom:4px; cursor:pointer }
@@ -152,17 +153,45 @@ a.btnlink { padding:7px 12px; border:1px solid var(--line3); border-radius:8px; 
 button.sm { padding:4px 9px } .pill { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line3); border-radius:16px; padding:4px 12px; font-size:13px }
 .phs { margin:10px 0 2px; display:flex; flex-wrap:wrap; gap:5px; align-items:center } .chip { font:11px var(--mono); padding:2px 7px; border-radius:6px; background:var(--soft); color:var(--ink2); border:1px solid var(--line) }
 .chip:hover { border-color:var(--accent); color:var(--accent) }
+
+/* ---- every screen size: wide monitors, laptops, tablets, phones ---- */
+.panel, .card .scroll, .rfqs { overflow-x:auto } .panel > table, .card table { min-width:100% }
+.stagecfg { grid-template-columns:repeat(auto-fill, minmax(min(330px, 100%), 1fr)) } .grid4 { grid-template-columns:repeat(auto-fill, minmax(min(280px, 100%), 1fr)) }
+@media (min-width:1800px) { body { font-size:15px } table { font-size:14px } .board { grid-template-columns:260px 1fr 340px } }
+@media (max-width:1240px) {
+  header { gap:14px; padding:0 16px; height:60px }
+  .menubtn { display:grid }
+  nav { display:none; position:absolute; top:60px; left:0; right:0; flex-direction:column; align-items:stretch; gap:2px; padding:10px 12px 14px;
+        background:var(--card); border-bottom:1px solid var(--line); box-shadow:0 12px 24px rgba(16,24,40,.12); max-height:calc(100vh - 60px); overflow:auto }
+  nav.open { display:flex } nav a { text-align:left; padding:12px 14px; font-size:15px } nav a br { display:none }
+  .alertbar { padding:6px 16px }
+}
+@media (max-width:900px) { .board { grid-template-columns:1fr } .wfgrid { grid-template-columns:1fr } }
+@media (max-width:760px) {
+  main { padding:18px 12px 60px } h1 { font-size:24px } .titlebar .mono { font-size:13px }
+  .logo { font-size:16px; letter-spacing:.2em } .brand img { height:28px; max-width:100px }
+  #whoami { gap:8px; font-size:13px } #whoami .who { max-width:110px; overflow:hidden; text-overflow:ellipsis }
+  .panel { padding:14px } .kpis { grid-template-columns:repeat(2, 1fr); gap:10px } .kpi { padding:12px 14px } .kpi .v { font-size:26px }
+  .prog { overflow-x:auto; padding:14px 4px 2px } .pstep { min-width:92px; font-size:12px }
+  .split { grid-template-columns:1fr } .stats { grid-template-columns:repeat(2, 1fr) }
+  .row > input, .row > select { min-width:0; max-width:100% } .bigbtn { width:100% }
+  .tabsbar { overflow-x:auto; flex-wrap:nowrap } .tabsbar a { white-space:nowrap; padding:10px 12px }
+  dialog { padding:18px } table { font-size:12.5px } th, td { padding:8px }
+  .panel > table, .panel > div > table, .card table { min-width:640px } dialog table { min-width:0 }
+}
+@media (max-width:420px) { #whoami .who { display:none } .kpis { grid-template-columns:1fr 1fr } h1 { font-size:21px } }
 </style>
 </head>
 <body>
 <header>
+  <button class="menubtn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">☰</button>
   <a class="brand" href="#bids"><img id="brandLogo" alt="" hidden><span class="logo" id="brandName">PIONEER</span></a>
   <nav id="nav">
-    <a href="#bids">Bid<br>Management</a><a href="#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="#catalogue">Capability<br>Catalogue</a>
-    <a href="#data">Data<br>Explorer</a><a href="#config">Setup &amp;<br>Configuration</a><a href="/governance">Data<br>Governance</a><a href="#admin">Admin<br>Console</a>
+    <a href="#bids">Bid <br>Management</a><a href="#sourcing">Sourcing &amp; <br>Supplier Bids</a><a href="#catalogue">Capability <br>Catalogue</a>
+    <a href="#data">Data <br>Explorer</a><a href="#config">Setup &amp; <br>Configuration</a><a href="/governance">Data <br>Governance</a><a href="#admin">Admin <br>Console</a>
   </nav>
   <span id="whoami"></span>
-  <button class="themebtn" id="themeBtn" title="Light or dark theme">◐ Dark</button>
+  <button class="themebtn" id="themeBtn" type="button" title="Switch to dark mode" aria-label="Switch to dark mode">☾</button>
 </header>
 <div class="alertbar mono calm" id="alertbar"><span class="dot"></span><a href="#alerts" id="alerttext">Loading alerts…</a></div>
 <main id="view"></main>
@@ -189,7 +218,7 @@ function applyTheme() {
   const st = document.documentElement.style;
   if (THEME.accent) { st.setProperty("--accent", mode === "dark" ? THEME.accent_dark : THEME.accent);
     st.setProperty("--accent-soft", mode === "dark" ? THEME.accent_soft_dark : THEME.accent_soft); st.setProperty("--s1", mode === "dark" ? THEME.accent_dark : THEME.accent); }
-  const b = document.getElementById("themeBtn"); if (b) b.textContent = mode === "dark" ? "☀ Light" : "◐ Dark";
+  const b = document.getElementById("themeBtn"); if (b) { b.textContent = mode === "dark" ? "☀" : "☾"; b.title = b.ariaLabel = mode === "dark" ? "Switch to light mode" : "Switch to dark mode"; }
 }
 async function loadTheme() {
   try { THEME = await fetch("/api/branding/theme").then(r => r.json()); } catch { THEME = {}; }
@@ -768,6 +797,9 @@ addEventListener("hashchange", route);
   $("#whoami").innerHTML = ME.username ? `<a href="#account" class="who">${esc(ME.display_name || ME.username)}</a><a href="#" id="signout">Sign out</a>` : '<span class="who">Sign-in off</span>';
   const so = $("#signout"); if (so) so.onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
   if (ME.must_change) location.hash = "#account";
+  const nav = $("#nav"), mb = $("#menuBtn"), shut = () => { nav.classList.remove("open"); mb.setAttribute("aria-expanded", "false"); mb.textContent = "☰"; };
+  mb.onclick = () => { const o = nav.classList.toggle("open"); mb.setAttribute("aria-expanded", String(o)); mb.textContent = o ? "✕" : "☰"; };
+  nav.addEventListener("click", e => { if (e.target.closest("a")) shut(); }); addEventListener("hashchange", shut);
   $("#themeBtn").onclick = () => { localStorage.pioneerTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; applyTheme(); };
   loadTheme(); loadAlerts(); route();
 })();

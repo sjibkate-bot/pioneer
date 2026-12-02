@@ -91,13 +91,30 @@ html[data-theme="dark"] th { background:#1a212a !important } html[data-theme="da
 html[data-theme="dark"] body { background:var(--bg); color:var(--ink) } html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .k, html[data-theme="dark"] .v { color:var(--ink) }
 html[data-theme="dark"] .tabs a { color:var(--ink2) } html[data-theme="dark"] .tabs a.on { color:var(--ink) } html[data-theme="dark"] .muted, html[data-theme="dark"] .lab { color:var(--muted) }
 html[data-theme="dark"] header.top .logo { color:var(--ink) }
+
+/* every screen size */
+.themebtn, .menubtn { width:38px; height:38px; flex:none; display:grid; place-items:center; padding:0; background:var(--card); color:var(--ink2); border:1px solid #cfd6de; border-radius:8px; font-size:17px; line-height:1; cursor:pointer }
+html[data-theme="dark"] .themebtn, html[data-theme="dark"] .menubtn { border-color:#33404d } .menubtn { display:none }
+.card, .layer { overflow-x:auto } main { padding:20px clamp(12px, 2vw, 32px) 60px }
+@media (max-width:1240px) {
+  header.top { gap:14px; padding:0 16px; height:60px } .menubtn { display:grid }
+  header.top nav.mainnav { display:none; position:absolute; top:60px; left:0; right:0; flex-direction:column; gap:2px; padding:10px 12px 14px; background:var(--card); border-bottom:1px solid var(--line); box-shadow:0 12px 24px rgba(16,24,40,.12) }
+  header.top nav.mainnav.open { display:flex } header.top nav.mainnav a { text-align:left; padding:12px 14px; font-size:15px } header.top nav.mainnav a br { display:none }
+  .facets { grid-template-columns:repeat(3, 1fr) }
+}
+@media (max-width:760px) {
+  header.top .user label, header.top .user #alertsTop { display:none } header.top .user #who { width:110px !important } .gtitle { padding:18px 12px 4px } .gtitle h1 { font-size:24px }
+  .kpis { grid-template-columns:repeat(2, 1fr) !important; margin:12px } .tabs { padding:0 12px; gap:18px }
+  .card table { min-width:600px } .facets { grid-template-columns:1fr 1fr } .dimrow { grid-template-columns:90px 1fr 50px 40px }
+  header.top .logo { font-size:16px; letter-spacing:.2em }
+}
 </style>
 </head>
 <body>
-<header class="top"><a class="brand" href="/#bids"><img id="brandLogo" alt="" hidden><span class="logo">PIONEER</span></a>
-  <nav class="mainnav"><a href="/#bids">Bid<br>Management</a><a href="/#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="/#catalogue">Capability<br>Catalogue</a>
-    <a href="/#data">Data<br>Explorer</a><a href="/#config">Setup &amp;<br>Configuration</a><a href="/governance" class="on">Data<br>Governance</a><a href="/#admin">Admin<br>Console</a></nav>
-  <span class="user"><a href="/#alerts" id="alertsTop">Alerts</a><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:170px"></span></header>
+<header class="top"><button class="menubtn" id="menuBtn" type="button" aria-label="Menu" aria-expanded="false">☰</button><a class="brand" href="/#bids"><img id="brandLogo" alt="" hidden><span class="logo">PIONEER</span></a>
+  <nav class="mainnav" id="mainnav"><a href="/#bids">Bid <br>Management</a><a href="/#sourcing">Sourcing &amp; <br>Supplier Bids</a><a href="/#catalogue">Capability <br>Catalogue</a>
+    <a href="/#data">Data <br>Explorer</a><a href="/#config">Setup &amp; <br>Configuration</a><a href="/governance" class="on">Data <br>Governance</a><a href="/#admin">Admin <br>Console</a></nav>
+  <span class="user"><a href="/#alerts" id="alertsTop">Alerts</a><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:170px"></span><button class="themebtn" id="themeBtn" type="button" title="Switch to dark mode" aria-label="Switch to dark mode">☾</button></header>
 <div class="gtitle"><h1>Data Governance</h1><p>Bronze → Silver → Gold: trust grades, quarantine, certification, lineage, the hash-chained audit and the AI call log.</p></div>
 <section class="kpis" id="kpis"></section>
 <nav class="tabs" id="tabs">
@@ -112,6 +129,11 @@ html[data-theme="dark"] header.top .logo { color:var(--ink) }
 (function () {
   const mode = localStorage.pioneerTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   document.documentElement.dataset.theme = mode;
+  const tb = document.getElementById("themeBtn"); tb.textContent = mode === "dark" ? "☀" : "☾";
+  tb.title = tb.ariaLabel = mode === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  tb.onclick = () => { localStorage.pioneerTheme = mode === "dark" ? "light" : "dark"; location.reload(); };
+  const nav = document.getElementById("mainnav"), mb = document.getElementById("menuBtn");
+  mb.onclick = () => { const o = nav.classList.toggle("open"); mb.setAttribute("aria-expanded", String(o)); mb.textContent = o ? "✕" : "☰"; };
   fetch("/api/branding/theme").then(r => r.json()).then(t => {
     if (t.accent) { document.documentElement.style.setProperty("--accent", mode === "dark" ? t.accent_dark : t.accent);
       document.querySelectorAll("header.top nav.mainnav a.on").forEach(a => a.style.background = mode === "dark" ? t.accent_soft_dark : t.accent_soft); }
