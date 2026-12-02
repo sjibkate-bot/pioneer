@@ -199,3 +199,28 @@ def test_access_request_keeps_the_name_given():
     assert c.post("/api/auth/request-access", json={"username": "sam.lee", "display_name": "Sam Lee", "email": "sam@example.com",
                                                     "department": "Sourcing", "passcode": "Sams-pass-1234"}).status_code == 200
     assert get_db().users.find_one({"_id": "sam.lee"})["display_name"] == "Sam Lee"
+
+
+def test_first_run_setup_replaces_a_generated_admin_nobody_used(monkeypatch):
+    """Earlier starts generated an administrator with a random password written only to the server log;
+    locally the setup page takes over from it, but never from one that has been used."""
+    get_db().users.delete_many({})
+    monkeypatch.delenv("PIONEER_ADMIN_PASSWORD")
+    monkeypatch.setenv("PIONEER_ADMIN_USER", "admin")
+    auth.ensure_bootstrap()                                                 # the old behaviour: generated admin
+    assert get_db().users.find_one({"_id": "admin"})["approved_by"] == "bootstrap"
+    assert client().get("/api/auth/setup").json()["needed"] is False        # no first-run setting: unchanged
+    monkeypatch.setenv("PIONEER_FIRST_RUN_SETUP", "true")
+    assert client().get("/api/auth/setup").json()["needed"] is True
+    r = client().post("/api/auth/setup", json={"username": "admin", "passcode": "My-own-pass-2026"})
+    assert r.status_code == 200 and r.json()["must_change"] is False
+    assert get_db().users.count_documents({}) == 1 and get_db().users.find_one({"_id": "admin"})["approved_by"] == "first-run setup"
+    signed_in("admin", "My-own-pass-2026")
+    # a generated admin that has signed in is never replaced
+    get_db().users.delete_many({}); get_db().settings.delete_many({})
+    monkeypatch.delenv("PIONEER_FIRST_RUN_SETUP")
+    auth.ensure_bootstrap()
+    get_db().users.update_one({"_id": "admin"}, {"$set": {"last_login": auth.now()}})
+    monkeypatch.setenv("PIONEER_FIRST_RUN_SETUP", "true")
+    assert client().get("/api/auth/setup").json()["needed"] is False
+    assert client().post("/api/auth/setup", json={"username": "x.y.z", "passcode": "Another-pass-99"}).status_code == 401

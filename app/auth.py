@@ -136,8 +136,20 @@ def first_run_allowed() -> bool:
     return os.getenv("PIONEER_FIRST_RUN_SETUP", "false").lower() == "true"
 
 
+def _unclaimed_generated_admin(db) -> Optional[dict]:
+    """The administrator an earlier start generated with a random password (written only to the server log)
+    that nobody has ever signed in with: first-run setup may replace it."""
+    users = list(db.users.find({}, {"_id": 1, "approved_by": 1, "must_change": 1, "last_login": 1}).limit(2))
+    if len(users) == 1 and users[0].get("approved_by") == "bootstrap" and users[0].get("must_change") and not users[0].get("last_login"):
+        return users[0]
+    return None
+
+
 def setup_needed() -> bool:
-    return enabled() and first_run_allowed() and not get_db().users.count_documents({}, limit=1)
+    if not (enabled() and first_run_allowed()):
+        return False
+    db = get_db()
+    return not db.users.count_documents({}, limit=1) or bool(_unclaimed_generated_admin(db))
 
 
 def setup_admin(username: str, display_name: str, email: str, passcode: str, request=None) -> tuple[str, dict]:
@@ -157,6 +169,10 @@ def setup_admin(username: str, display_name: str, email: str, passcode: str, req
         db.settings.insert_one({"_id": "first_run_setup", "by": username, "at": now()})
     except Exception:
         raise PermissionError("Pioneer is already set up: sign in instead")
+    stale = _unclaimed_generated_admin(db)
+    if stale:            # replace the never-used generated administrator
+        db.users.delete_one({"_id": stale["_id"]})
+        db.sessions.delete_many({"username": stale["_id"]})
     db.users.insert_one({"_id": username, "email": email, "department": "Administration", "display_name": (display_name or "").strip()[:80] or username,
                          "passcode": hash_passcode(passcode), "status": "ACTIVE", "role": "ADMIN", "groups": ["Administrators"],
                          "created_at": now(), "approved_by": "first-run setup", "must_change": False,
