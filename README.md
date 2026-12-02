@@ -22,10 +22,12 @@ See [`docs/DESIGN.md`](docs/DESIGN.md) for the design and [`docs/KICKOFF_BRIEF.m
 docker compose up --build
 ```
 
-4. The first start takes a few minutes. When the log shows `Application startup complete`, open http://localhost:8000.
+4. The first start takes a few minutes. When the log shows `Application startup complete`, open http://localhost:8090 (the log says 8000: that is the port inside the container). The first visit asks you to create the administrator account.
 5. Click **Admin → Packs & demo data → Load demo data**. All names in the demo data are fictional.
 
-Stop it with **Ctrl+C**. Your data is kept for next time; `docker compose down -v` deletes it. Sign-in is off in this local setup; the top of `docker-compose.yml` says how to switch it on. For a server, see [`docs/DEPLOY_GCP.md`](docs/DEPLOY_GCP.md).
+Stop it with **Ctrl+C**. Your data is kept for next time; `docker compose down -v` deletes it.
+
+**Next to Maestro-SC:** Pioneer uses port 8090 and Maestro-SC port 8000, so both run at the same time (separate containers, databases and sign-ins). Another port: `PIONEER_PORT=8095 docker compose up --build`. For a server, see [`docs/DEPLOY_GCP.md`](docs/DEPLOY_GCP.md).
 
 ### With Python (developers)
 

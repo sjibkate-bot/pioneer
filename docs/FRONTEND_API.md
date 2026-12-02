@@ -2,7 +2,7 @@
 
 Pioneer reads bid data from any source, governs it, and serves it through the APIs below. The screens in `web/` are demo screens only; the real UI replaces them and needs nothing beyond this guide. The design is in [`DESIGN.md`](DESIGN.md). This guide covers **Phase 1 (the core)**. The sell-side and buy-side workflow APIs come in Phases 2 and 3; their planned shape is in section 9.
 
-* Base URL: `http://localhost:8000`. Interactive reference with every endpoint and schema: **`/docs`** (OpenAPI).
+* Base URL: `http://localhost:8090`. Interactive reference with every endpoint and schema: **`/docs`** (OpenAPI).
 * JSON everywhere. Dates are ISO 8601 strings in UTC; where a local time matters, the entity has a separate time-zone field (e.g. `opportunity.due_time_zone`).
 * Actions that change data take a `user` (name or role). It is written to the audit log next to the signed-in account, and the call is refused without it.
 * Errors: `400` bad input, `401` not signed in, `403` no access, `404` not found, `409` or `422` refused by a rule. The body is `{"detail": "<human-readable reason>"}`, which you can show as is.

@@ -2,18 +2,19 @@
 #
 #   docker compose up --build
 #
-# then open http://localhost:8000. The first time, the sign-in page asks you to create the
+# then open http://localhost:8090. The first time, the sign-in page asks you to create the
 # administrator account (username and password); after that you sign in with it, and add users in
 # Admin Console -> Users & clearances (or approve the people who click "Request access").
 # Demo data: Admin Console -> Packs & demo data -> Load demo data.
 # Stop with Ctrl+C; "docker compose down" removes the containers (your data stays in the
 # volumes); "docker compose down -v" also deletes the data, users included.
 #
-# Port: 8000 by default, so it runs next to Maestro-SC (localhost:8080) without clashing; the two
-# also use different cookie names, so signing in to one doesn't sign you out of the other.
-# If 8000 is taken too, choose another port:
-#   PIONEER_PORT=8090 docker compose up --build        (then open http://localhost:8090)
-# (Windows PowerShell: $env:PIONEER_PORT=8090; docker compose up --build)
+# Port: 8090 by default, so it runs at the same time as Maestro-SC (which uses 8000) without
+# clashing; the two also use different container names, databases and cookie names, so signing in
+# to one doesn't sign you out of the other.
+# If 8090 is taken too, choose another port:
+#   PIONEER_PORT=8095 docker compose up --build        (then open http://localhost:8095)
+# (Windows PowerShell: $env:PIONEER_PORT=8095; docker compose up --build)
 #
 # The app and the database only listen on this computer (127.0.0.1). To try it without signing in:
 #   AUTH_ENABLED=false docker compose up --build
@@ -29,7 +30,7 @@ services:
   app:
     build: .
     restart: unless-stopped
-    ports: ["127.0.0.1:${PIONEER_PORT:-8000}:8000"]   # this computer only; the container always listens on 8000
+    ports: ["127.0.0.1:${PIONEER_PORT:-8090}:8000"]   # this computer only; the container always listens on 8000
     environment:
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: pioneer
