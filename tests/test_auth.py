@@ -224,3 +224,24 @@ def test_first_run_setup_replaces_a_generated_admin_nobody_used(monkeypatch):
     monkeypatch.setenv("PIONEER_FIRST_RUN_SETUP", "true")
     assert client().get("/api/auth/setup").json()["needed"] is False
     assert client().post("/api/auth/setup", json={"username": "x.y.z", "passcode": "Another-pass-99"}).status_code == 401
+
+
+def test_only_administrators_learn_how_much_is_hidden_from_them():
+    from tests.util import upload
+    admin = signed_in("chief", ADMIN_PW)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("AUTH_ENABLED", "false")
+        upload(TestClient(app), "opp.csv", [{"opportunity_id": "OPP-H-1", "title": "Hidden", "stage": "New"}], "opportunity", "Commercially confidential")
+    s = admin.get("/api/access/summary").json()
+    assert s["clearances"] == ["Public", "Internal"] and s["hidden"]["clearance"] == {"Commercially confidential": 1}
+    # granting themselves access is the ordinary, audited user update
+    assert admin.patch("/api/admin/users/chief", json={"clearances": ["Public", "Internal", "Commercially confidential"], "org_wide": True}).status_code == 200
+    assert admin.get("/api/access/summary").json()["hidden"]["total"] == 0
+    assert get_db().audit.find_one({"action": "user_updated", "detail.user": "chief"})
+    # an ordinary user sees only their own access, never whether anything is hidden
+    body = {"username": "plain.user", "email": "p@example.com", "role": "USER", "groups": ["Bid team"]}
+    tmp = admin.post("/api/admin/users", json=body).json()["temporary_password"]
+    u = signed_in("plain.user", tmp)
+    u.post("/api/auth/change-passcode", json={"current": tmp, "passcode": "Plain-user-pass-1"})
+    s = u.get("/api/access/summary").json()
+    assert "hidden" not in s and s["clearances"] == ["Public", "Internal"]

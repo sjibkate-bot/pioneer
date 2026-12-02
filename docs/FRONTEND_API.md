@@ -16,6 +16,7 @@ Every page and API needs a signed-in user; the `pioneer_session` cookie carries 
 
 | Call | |
 |---|---|
+| `GET /api/access/summary` | Your clearances, teams, modules. For an administrator also `hidden: {total, clearance: {level: n}, team, module}`: how many records are hidden from them and why. Never shown to other users. |
 | `GET /api/auth/setup` · `POST /api/auth/setup` | First-run setup (open): `{needed}`; when needed, `{username, display_name?, email?, passcode}` creates the first administrator and signs them in. Only with `PIONEER_FIRST_RUN_SETUP=true` (the local Docker setup) and no users yet; refused (`401`) afterwards. |
 | `POST /api/auth/login` | `{username, passcode}`. Sets the cookie and returns the user. `401` with a readable reason on failure, lockout or pending approval. |
 | `POST /api/auth/logout` | Ends the session |

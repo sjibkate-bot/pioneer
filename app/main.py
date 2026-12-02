@@ -177,6 +177,13 @@ def auth_me(request: Request):
     return {"auth_enabled": True, **user, "module_labels": auth.MODULES}
 
 
+@app.get("/api/access/summary")
+def access_summary():
+    """Your clearances, teams and modules; for an administrator also how many records are hidden from them, and why."""
+    u = auth.CURRENT_USER.get()
+    return access.visibility_summary(is_admin=(not auth.enabled()) or bool(u and u.get("role") == "ADMIN"))
+
+
 @app.get("/api/auth/setup")
 def auth_setup_status():
     """Open. {needed: true} when the sign-in page should offer to create the first administrator."""

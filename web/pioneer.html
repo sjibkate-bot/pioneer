@@ -649,12 +649,57 @@ async function viewAlerts(v) {
 
 const VIEWS = {...(window.STUDIO_VIEWS || {}), ...(window.ADMIN_VIEWS || {}), bids: viewBids, home: viewBids, overview: viewHome, data: viewData, config: viewConfig, alerts: viewAlerts,
                rfq: viewRfq, sourcing: v => viewData(v, "supplier_bid_line"), catalogue: v => viewData(v, "capability")};
+// Why a screen is empty: what the signed-in user may see. Administrators see how many records are hidden from them
+// and why, and can grant themselves access (audited); others see only their own access, never whether data is hidden.
+async function accessNotice(v) {
+  if (!ME.auth_enabled) return;
+  let a; try { a = await api("/api/access/summary"); } catch { return; }
+  const tb = v.querySelector(".titlebar"); if (!tb || v.querySelector(".accnote")) return;
+  const isAdmin = (ME.modules || []).includes("admin"), h = a.hidden;
+  const teams = Object.values(a.teams || {}).reduce((n, x) => n + x.length, 0);
+  let html = "";
+  if (isAdmin && h && h.total) {
+    const byCls = Object.entries(h.clearance).map(([c, n]) => `${n} ${esc(c)}`).join(", ");
+    html = `<div class="banner info accnote"><b>${num(h.total, 0)} records are hidden from you.</b>
+      ${byCls ? `Above your clearances: ${byCls}. ` : ""}${h.team ? `On RFQ / sourcing teams you're not on: ${num(h.team, 0)}. ` : ""}
+      <span style="color:var(--ink2)">Administrators don't see data automatically: access comes from clearances and teams. You see ${esc(a.clearances.join(", "))}${a.org_wide ? ", organisation-wide" : ""}.</span>
+      <div class="row" style="margin-top:10px"><button id="giveMe">Give me access…</button><a href="#admin/users">Users &amp; clearances</a><a href="#admin/teams">Teams</a></div></div>`;
+  } else if (!isAdmin && !a.org_wide && !teams) {
+    html = `<div class="banner info accnote">You see records classified ${esc(a.clearances.join(", "))}, and you're not on any RFQ or sourcing team yet.
+      If something you expect is missing, ask an administrator to add you to its team or to raise your clearances.</div>`;
+  }
+  if (!html) return;
+  tb.insertAdjacentHTML("afterend", html);
+  const b = v.querySelector("#giveMe"); if (b) b.onclick = () => giveMeAccess(a);
+}
+
+function giveMeAccess(a) {
+  const d = document.createElement("dialog"); document.body.appendChild(d);
+  const has = c => a.clearances.includes(c);
+  d.innerHTML = `<h2>Give yourself access</h2><p class="mono">Recorded in the audit log under your name. Tick only what your role allows.</p>
+    ${[["Commercially confidential", "Prices, costs, customer and supplier terms"], ["CUI", "Controlled Unclassified Information: also confirms you completed CUI training"],
+       ["ITAR", "Export-controlled: also confirms you are a U.S. person"]].map(([c, t]) => `<label style="display:flex;gap:8px;margin:10px 0;font-size:14px;color:var(--ink)"><input type="checkbox" data-c="${c}" ${has(c) ? "checked" : ""}><span><b>${c}</b><br><small style="color:var(--muted)">${t}</small></span></label>`).join("")}
+    <label style="display:flex;gap:8px;margin:10px 0;font-size:14px;color:var(--ink)"><input type="checkbox" id="gmOrg" ${a.org_wide ? "checked" : ""}><span><b>Organisation-wide</b><br><small style="color:var(--muted)">See every RFQ and sourcing event, not only those of your teams</small></span></label>
+    <div id="gmErr" style="color:var(--critical)"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="plain" id="gmNo">Cancel</button><button id="gmGo">Save my access</button></div>`;
+  d.showModal();
+  d.querySelector("#gmNo").onclick = () => { d.close(); d.remove(); };
+  d.querySelector("#gmGo").onclick = async () => {
+    const pick = [...d.querySelectorAll("[data-c]:checked")].map(x => x.dataset.c), cl = ["Public", "Internal", ...pick];
+    try { const r = await fetch(`/api/admin/users/${encodeURIComponent(ME.username)}`, {method: "PATCH", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({clearances: cl, cui_trained: pick.includes("CUI") || a.cui_trained, us_person: pick.includes("ITAR") || a.us_person, org_wide: d.querySelector("#gmOrg").checked})});
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status);
+      d.close(); d.remove(); ME = await api("/api/auth/me"); route(); }
+    catch (e) { d.querySelector("#gmErr").textContent = e.message; } };
+}
+
 async function route() {
   const key = (location.hash.slice(1).split(/[/?]/)[0]) || "bids";
   closeDrawer();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + (key === "rfq" ? "bids" : key)));
   const v = $("#view");
   try { await (VIEWS[key] || viewHome)(v); } catch (e) { v.innerHTML = `<p class="empty">Could not load (${esc(e.message)}).</p>`; }
+  if (["bids", "sourcing", "catalogue", "data"].includes(key)) accessNotice(v);
 }
 addEventListener("hashchange", route);
 (async () => {

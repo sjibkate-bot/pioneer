@@ -412,3 +412,32 @@ def document_decision(doc: dict, p: Optional[Principal] = None) -> Decision:
     if seals and not seals <= unsealed_events():
         return Decision(False, reason="sealed bid document: available after the sourcing event is opened")
     return Decision(True)
+
+
+def visibility_summary(p: Optional[Principal] = None, is_admin: bool = False) -> dict:
+    """What the caller may see and, for an administrator only, how many records are hidden from them and why
+    (clearance, team, module). Non-administrators get only their own access: never whether hidden data exists."""
+    from .db import get_db
+    p = p or principal()
+    out = {"clearances": [c for c in LEVELS if p.sees(c)], "org_wide": p.org_wide, "modules": list(p.modules),
+           "cui_trained": p.cui_trained, "us_person": p.us_person,
+           "teams": {k: sorted(v) for k, v in team_scopes(p).items()}}
+    if not is_admin:
+        return out
+    hidden = {"total": 0, "clearance": {}, "team": 0, "module": 0}
+    scopes = team_scopes(p)
+    q = {"layer": {"$nin": ["history", "duplicate"]}}
+    for r in get_db().records.find(q, {"record_type": 1, "classification": 1, "scope": 1}):
+        d = can(p, "read", r, scopes=scopes)
+        if d.allow:
+            continue
+        hidden["total"] += 1
+        if d.reason.startswith("not cleared"):
+            c = normalise(r.get("classification"))
+            hidden["clearance"][c] = hidden["clearance"].get(c, 0) + 1
+        elif d.reason.startswith("not on the team"):
+            hidden["team"] += 1
+        else:
+            hidden["module"] += 1
+    out["hidden"] = hidden
+    return out
