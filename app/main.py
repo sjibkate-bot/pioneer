@@ -57,6 +57,8 @@ async def require_sign_in(request: Request, call_next):
             return JSONResponse({"detail": "Sign in required"}, status_code=401)
         nxt = path + (("?" + request.url.query) if request.url.query else "")
         return RedirectResponse("/login?next=" + __import__("urllib.parse").parse.quote(nxt))
+    if user.get("must_change") and is_api:      # a temporary password opens nothing but "change your password"
+        return JSONResponse({"detail": "Change your temporary password first (My account)"}, status_code=403)
     mod = auth.required_module(path, request.method)
     if mod and mod not in user["modules"]:
         label = "the admin console" if mod == "admin" else auth.MODULES.get(mod, mod)
@@ -175,10 +177,28 @@ def auth_me(request: Request):
     return {"auth_enabled": True, **user, "module_labels": auth.MODULES}
 
 
+@app.get("/api/auth/setup")
+def auth_setup_status():
+    """Open. {needed: true} when the sign-in page should offer to create the first administrator."""
+    return {"needed": auth.setup_needed(), "auth_enabled": auth.enabled()}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(request: Request, body: dict = Body(...)):
+    """First-run setup (only with PIONEER_FIRST_RUN_SETUP=true and no users yet): {username, display_name?, email?, passcode}.
+    Creates the administrator and signs them in."""
+    token, user = _auth_call(auth.setup_admin, body.get("username"), body.get("display_name"), body.get("email"),
+                             body.get("passcode"), request)
+    resp = JSONResponse(jsonable_encoder(user))
+    resp.set_cookie(auth.COOKIE, token, httponly=True, samesite="lax", max_age=auth.SESSION_HOURS * 3600,
+                    secure=os.getenv("COOKIE_SECURE", "false").lower() == "true")
+    return resp
+
+
 @app.post("/api/auth/request-access")
 def auth_request_access(request: Request, body: dict = Body(...)):
     return _auth_call(auth.request_access, body.get("username"), body.get("email"), body.get("department"),
-                      body.get("passcode"), request)
+                      body.get("passcode"), request, body.get("display_name") or "")
 
 
 @app.post("/api/auth/reset-request")
@@ -209,6 +229,13 @@ def _admin() -> str:
 @app.get("/api/admin/users")
 def admin_users():
     return auth.users()
+
+
+@app.post("/api/admin/users")
+def admin_create_user(body: dict = Body(...)):
+    """Add a user directly: {username, email, display_name?, department?, role, groups, clearances?, cui_trained?,
+    us_person?, org_wide?}. Answers with a temporary password, shown once; it must be changed at first sign-in."""
+    return _auth_call(auth.create_user, body, _admin())
 
 
 @app.post("/api/admin/users/{username}/approve")

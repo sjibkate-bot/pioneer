@@ -5,7 +5,7 @@ const send = (url, method, body) => fetch(url, {method, headers: {"Content-Type"
   .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
 const head = (title, sub) => `<div class="titlebar"><div><div class="mono eyebrow">Admin console</div><h1>${typeof tcase === "function" ? tcase(title) : title}</h1>${sub ? `<div class="mono" style="color:var(--muted)">${sub}</div>` : ""}</div></div>`;
 const STATUS = {ACTIVE: "good", PENDING: "warning", DISABLED: "", REJECTED: "critical"};
-const TABS = [["requests", "Access requests"], ["users", "Users & clearances"], ["teams", "Teams (need-to-know)"], ["groups", "Groups & modules"], ["resets", "Passcode resets"], ["log", "Sign-in log"], ["modules", "Packs & demo data"], ["alerts", "Alert rules"]];
+const TABS = [["requests", "Access requests"], ["users", "Users & clearances"], ["teams", "Teams (need-to-know)"], ["groups", "Groups & modules"], ["resets", "Password resets"], ["log", "Sign-in log"], ["modules", "Packs & demo data"], ["alerts", "Alert rules"]];
 const LEVELS = ["Public", "Internal", "Commercially confidential", "CUI", "ITAR"];
 
 async function viewAdmin(v) {
@@ -13,7 +13,7 @@ async function viewAdmin(v) {
   const tab = (location.hash.split("/")[1] || "requests");
   const [users, gr, resets] = await Promise.all([api("/api/admin/users"), api("/api/admin/groups"), api("/api/admin/reset-requests")]);
   const pending = users.filter(u => u.status === "PENDING");
-  v.innerHTML = head("ADMIN CONSOLE", `${users.filter(u => u.status === "ACTIVE").length} active users · ${pending.length} waiting for approval · ${resets.filter(r => r.status === "REQUESTED").length} passcode reset request(s)`) +
+  v.innerHTML = head("ADMIN CONSOLE", `${users.filter(u => u.status === "ACTIVE").length} active users · ${pending.length} waiting for approval · ${resets.filter(r => r.status === "REQUESTED").length} password reset request(s)`) +
     `<div class="row" style="margin-bottom:14px">${TABS.map(([k, l]) => `<a class="tag" href="#admin/${k}" style="text-decoration:none;${k === tab ? "color:var(--accent);border-color:var(--accent)" : "color:var(--ink2)"}">${l}${k === "requests" && pending.length ? ` · ${pending.length}` : ""}${k === "resets" && resets.length ? ` · ${resets.length}` : ""}</a>`).join("")}</div>
     <div id="aMsg"></div><div id="aBody"></div>`;
   const msg = (t, bad) => $("#aMsg").innerHTML = `<p style="color:${bad ? "var(--critical)" : "var(--good)"}">${bad ? "✗ " : "✓ "}${esc(t)}</p>`;
@@ -39,10 +39,20 @@ async function viewAdmin(v) {
   }
 
   if (tab === "users") {
-    B.innerHTML = `<p style="color:var(--ink2)">Groups give modules (which screens). Clearances give classifications (which records): CUI also needs <i>CUI trained</i>, ITAR also needs <i>US person</i>. <i>Organisation-wide</i> sees every opportunity and sourcing event, not only those of the user's teams. Administrators get no data access of their own.</p>
+    const addForm = `<details class="panel" id="addUser" ${users.filter(u => u.status !== "PENDING").length <= 1 ? "open" : ""}><summary style="font-size:15px;color:var(--ink);font-weight:600;margin:0">+ Add a user</summary>
+      <div class="stagecfg" style="grid-template-columns:repeat(4,1fr);gap:4px 14px;margin-top:8px">
+        <div><label class="f">Username</label><input id="nuU" placeholder="e.g. j.reyes" autocomplete="off"></div><div><label class="f">Name</label><input id="nuN" placeholder="Jordan Reyes"></div>
+        <div><label class="f">Email</label><input id="nuE" type="email" placeholder="j.reyes@company.com"></div><div><label class="f">Department</label><input id="nuD" placeholder="Contracts"></div></div>
+      <label class="f" style="font-size:12px;color:var(--ink2);margin-top:10px;display:block">Groups (which screens)</label><div>${groupBoxes([], "nu-g")}</div>
+      <label class="f" style="font-size:12px;color:var(--ink2);margin-top:10px;display:block">Clearances (which records)</label>
+      <div style="font-size:12px">${LEVELS.map(c => `<label style="display:inline-flex;gap:4px;margin:2px 8px 2px 0"><input type="checkbox" name="nu-c" value="${c}" ${["Public", "Internal"].includes(c) ? "checked" : ""}>${c}</label>`).join("")}
+        ${[["cui_trained", "CUI trained"], ["us_person", "US person"], ["org_wide", "Organisation-wide"]].map(([k, l]) => `<label style="display:inline-flex;gap:4px;margin:2px 8px 2px 0"><input type="checkbox" class="nu-${k}">${l}</label>`).join("")}</div>
+      <div class="row" style="margin-top:12px"><select id="nuR"><option value="USER">User</option><option value="ADMIN">Administrator</option></select><button id="nuGo">Add user</button>
+        <span class="mono" style="color:var(--muted)">They get a temporary password, shown once, and must change it when they first sign in.</span></div></details>`;
+    B.innerHTML = addForm + `<p style="color:var(--ink2)">Groups give modules (which screens). Clearances give classifications (which records): CUI also needs <i>CUI trained</i>, ITAR also needs <i>US person</i>. <i>Organisation-wide</i> sees every opportunity and sourcing event, not only those of the user's teams. Administrators get no data access of their own.</p>
       <div class="panel" style="padding:0;overflow:auto"><table><tr><th>User</th><th>Department</th><th>Status</th><th>Role</th><th>Groups</th><th>Clearances</th><th>Last sign-in</th><th></th></tr>
       ${users.filter(u => u.status !== "PENDING").map(u => `<tr data-u="${esc(u.username)}"><td><b>${esc(u.username)}</b><div style="color:var(--muted);font-size:12px">${esc(u.email)}</div></td>
-        <td>${esc(u.department)}</td><td><span class="tag ${STATUS[u.status] || ""}">${esc(u.status)}</span>${u.locked_until && new Date(u.locked_until) > new Date() ? ' <span class="tag critical">LOCKED</span>' : ""}</td>
+        <td>${esc(u.department)}</td><td><span class="tag ${STATUS[u.status] || ""}">${esc(u.status)}</span>${u.must_change && u.status === "ACTIVE" ? ' <span class="tag warning" title="Signs in with a temporary password and must change it">temporary password</span>' : ""}${u.locked_until && new Date(u.locked_until) > new Date() ? ' <span class="tag critical">LOCKED</span>' : ""}</td>
         <td><select class="role" ${u.status === "REJECTED" ? "disabled" : ""}><option ${u.role === "USER" ? "selected" : ""} value="USER">User</option><option ${u.role === "ADMIN" ? "selected" : ""} value="ADMIN">Administrator</option></select></td>
         <td style="min-width:220px">${groupBoxes(u.groups || [], "g-" + u.username)}</td>
         <td style="min-width:240px;font-size:12px">${LEVELS.map(c => `<label style="display:inline-flex;gap:4px;margin:2px 8px 2px 0"><input type="checkbox" name="c-${esc(u.username)}" value="${c}" ${(u.clearances || []).includes(c) ? "checked" : ""}>${c}</label>`).join("")}<br>
@@ -50,7 +60,16 @@ async function viewAdmin(v) {
         <td>${u.last_login ? new Date(u.last_login).toLocaleString() : "never"}</td>
         <td style="white-space:nowrap"><button class="plain save" style="padding:3px 8px;font-size:10px">Save</button>
           ${u.status === "ACTIVE" ? `<button class="plain dis" style="padding:3px 8px;font-size:10px;color:var(--critical)">Disable</button>` : u.status === "DISABLED" || u.status === "REJECTED" ? `<button class="plain ena" style="padding:3px 8px;font-size:10px">Enable</button>` : ""}
-          <button class="plain code" style="padding:3px 8px;font-size:10px" title="Issue a one-time reset code">Reset code</button></td></tr>`).join("")}</table></div>`;
+          <button class="plain code" style="padding:3px 8px;font-size:10px" title="Issue a one-time code to reset their password">Reset password</button></td></tr>`).join("")}</table></div>`;
+    $("#nuGo").onclick = async () => {
+      const body = {username: $("#nuU").value.trim(), display_name: $("#nuN").value.trim(), email: $("#nuE").value.trim(), department: $("#nuD").value.trim(),
+        role: $("#nuR").value, groups: [...B.querySelectorAll('input[name="nu-g"]:checked')].map(x => x.value),
+        clearances: [...B.querySelectorAll('input[name="nu-c"]:checked')].map(x => x.value),
+        cui_trained: B.querySelector(".nu-cui_trained").checked, us_person: B.querySelector(".nu-us_person").checked, org_wide: B.querySelector(".nu-org_wide").checked};
+      try { const r = await send("/api/admin/users", "POST", body); await viewAdmin(v);
+        $("#aMsg").innerHTML = `<div class="panel" style="border-color:var(--accent)"><b>${esc(r.username)} added.</b> Temporary password: <span class="mono" style="font-size:20px;letter-spacing:.08em;user-select:all;color:var(--ink)">${esc(r.temporary_password)}</span>
+          <p style="margin:6px 0 0;color:var(--ink2)">Give it to them in person or by phone. They sign in with it and must choose their own password straight away. It is not shown again (issue a reset code if it is lost).</p></div>`;
+        window.scrollTo(0, 0); } catch (e) { msg(e.message, true); } };
     B.querySelectorAll("tr[data-u]").forEach(tr => {
       const u = tr.dataset.u, patch = async body => { try { await send(`/api/admin/users/${encodeURIComponent(u)}`, "PATCH", body); await viewAdmin(v); msg(`${u} updated`); } catch (e) { msg(e.message, true); } };
       tr.querySelector(".save").onclick = () => patch({role: tr.querySelector(".role").value, groups: [...tr.querySelectorAll(`input[name="g-${CSS.escape(u)}"]:checked`)].map(x => x.value),
@@ -155,10 +174,10 @@ async function viewAdmin(v) {
   }
 
   async function issueCode(u) {
-    if (!confirm(`Issue a one-time passcode reset code for ${u}? Any earlier code stops working.`)) return;
+    if (!confirm(`Issue a one-time password reset code for ${u}? Any earlier code stops working.`)) return;
     try { const r = await send(`/api/admin/users/${encodeURIComponent(u)}/reset-code`, "POST");
       $("#aMsg").innerHTML = `<div class="panel" style="border-color:var(--accent)"><b>Reset code for ${esc(u)}:</b> <span class="mono" style="font-size:20px;letter-spacing:.15em;user-select:all">${esc(r.code)}</span>
-        <p style="margin:6px 0 0;color:var(--ink2)">Give it to the user in person or by phone. They enter it at <b>Reset passcode → Step 2</b>. Valid ${r.expires_in_hours} hours, once. It is not shown again.</p></div>`;
+        <p style="margin:6px 0 0;color:var(--ink2)">Give it to the user in person or by phone. They enter it on the sign-in page under <b>Forgot password?</b>. Valid ${r.expires_in_hours} hours, once. It is not shown again.</p></div>`;
       window.scrollTo(0, 0);
     } catch (e) { msg(e.message, true); }
   }
@@ -166,19 +185,19 @@ async function viewAdmin(v) {
 
 async function viewAccount(v) {
   v.innerHTML = head("MY ACCOUNT", `${esc(ME.username || "sign-in off")} · ${esc(ME.role || "")}`) +
-    (ME.must_change ? `<div class="panel" style="border-color:var(--warning)"><b>Change the passcode you were given before continuing.</b></div>` : "") +
-    `<div class="split"><div class="panel"><h2 class="mono">Change passcode</h2>
-      <form id="cp"><label class="mono" for="c0">Current passcode</label><input id="c0" type="password" autocomplete="current-password" style="width:100%">
-      <label class="mono" for="c1" style="display:block;margin-top:8px">New passcode</label><input id="c1" type="password" autocomplete="new-password" style="width:100%">
-      <label class="mono" for="c2" style="display:block;margin-top:8px">Confirm new passcode</label><input id="c2" type="password" autocomplete="new-password" style="width:100%">
-      <p style="color:var(--muted);font-size:12px">At least 10 characters, with letters and digits.</p><button>Change passcode</button><div id="cpMsg"></div></form></div>
+    (ME.must_change ? `<div class="panel" style="border-color:var(--warning)"><b>Choose your own password before you continue: you signed in with a temporary one.</b></div>` : "") +
+    `<div class="split"><div class="panel"><h2 class="mono">Change password</h2>
+      <form id="cp"><label class="mono" for="c0">Current password</label><input id="c0" type="password" autocomplete="current-password" style="width:100%">
+      <label class="mono" for="c1" style="display:block;margin-top:8px">New password</label><input id="c1" type="password" autocomplete="new-password" style="width:100%">
+      <label class="mono" for="c2" style="display:block;margin-top:8px">Confirm new password</label><input id="c2" type="password" autocomplete="new-password" style="width:100%">
+      <p style="color:var(--muted);font-size:12px">At least 10 characters, with letters and digits.</p><button>Change password</button><div id="cpMsg"></div></form></div>
     <div class="panel"><h2 class="mono">Access</h2><p><b>Groups:</b> ${esc((ME.groups || []).join(", ") || "—")}</p>
       <p><b>Clearances:</b> ${esc((ME.clearances || []).join(", ") || "—")}${ME.cui_trained ? " · CUI trained" : ""}${ME.us_person ? " · US person" : ""}${ME.org_wide ? " · organisation-wide" : ""}</p>
       <p><b>Modules:</b></p><ul>${(ME.modules || []).map(m => `<li>${esc((ME.module_labels || {})[m] || (m === "admin" ? "Admin console" : m))}</li>`).join("")}</ul></div></div>`;
   $("#cp").onsubmit = async e => { e.preventDefault();
-    if ($("#c1").value !== $("#c2").value) { $("#cpMsg").innerHTML = '<p style="color:var(--critical)">Passcodes do not match</p>'; return; }
+    if ($("#c1").value !== $("#c2").value) { $("#cpMsg").innerHTML = '<p style="color:var(--critical)">The passwords don’t match</p>'; return; }
     try { await send("/api/auth/change-passcode", "POST", {current: $("#c0").value, passcode: $("#c1").value}); ME.must_change = false;
-      $("#cpMsg").innerHTML = '<p style="color:var(--good)">✓ Passcode changed</p>'; e.target.reset(); }
+      $("#cpMsg").innerHTML = '<p style="color:var(--good)">✓ Password changed. You can now use every screen your access allows.</p>'; e.target.reset(); }
     catch (err) { $("#cpMsg").innerHTML = `<p style="color:var(--critical)">${esc(err.message)}</p>`; } };
 }
 

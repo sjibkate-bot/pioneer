@@ -43,6 +43,7 @@ CALLED = {
 WRITES = {
     ("POST", "/api/auth/login"), ("POST", "/api/auth/logout"), ("POST", "/api/auth/request-access"),
     ("POST", "/api/auth/reset-request"), ("POST", "/api/auth/reset"), ("POST", "/api/auth/change-passcode"),
+    ("POST", "/api/auth/setup"), ("POST", "/api/admin/users"),
     ("POST", "/api/admin/users/{username}/approve"), ("POST", "/api/admin/users/{username}/reject"),
     ("PATCH", "/api/admin/users/{username}"), ("POST", "/api/admin/users/{username}/reset-code"),
     ("PUT", "/api/admin/groups/{name}"), ("DELETE", "/api/admin/groups/{name}"), ("PUT", "/api/admin/teams/{kind}/{scope_id}"),

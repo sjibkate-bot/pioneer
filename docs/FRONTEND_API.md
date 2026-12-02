@@ -16,6 +16,7 @@ Every page and API needs a signed-in user; the `pioneer_session` cookie carries 
 
 | Call | |
 |---|---|
+| `GET /api/auth/setup` · `POST /api/auth/setup` | First-run setup (open): `{needed}`; when needed, `{username, display_name?, email?, passcode}` creates the first administrator and signs them in. Only with `PIONEER_FIRST_RUN_SETUP=true` (the local Docker setup) and no users yet; refused (`401`) afterwards. |
 | `POST /api/auth/login` | `{username, passcode}`. Sets the cookie and returns the user. `401` with a readable reason on failure, lockout or pending approval. |
 | `POST /api/auth/logout` | Ends the session |
 | `GET /api/auth/me` | `{username, display_name, role, groups, modules[], module_labels, clearances[], us_person, cui_trained, org_wide, facilities[], must_change}`. `401` when not signed in. |
@@ -36,6 +37,7 @@ An API outside the user's modules answers `403 {"detail": "Your account has no a
 | Call | |
 |---|---|
 | `GET /api/admin/users` · `POST …/{username}/approve {groups, role}` · `POST …/reject` · `POST …/reset-code` | Users and access requests |
+| `POST /api/admin/users` | Add a user directly: `{username, email, display_name?, department?, role, groups, clearances?, cui_trained?, us_person?, org_wide?}`. Returns `temporary_password` once. Until they change it (`must_change`), every API answers `403` except `/api/auth/*`. |
 | `PATCH /api/admin/users/{username}` | `{role, groups, status, display_name, clearances, us_person, cui_trained, org_wide, facilities}`. Classifications are accepted in any case (`"cui"` → `CUI`); unknown ones are refused. Audited. |
 | `GET /api/admin/groups` · `PUT /api/admin/groups/{name} {description, modules}` · `DELETE …` | Groups → modules |
 | `GET /api/admin/teams` | Need-to-know teams: `[{kind, scope_id, members: [{username, role}], updated_by, updated_at}]` |

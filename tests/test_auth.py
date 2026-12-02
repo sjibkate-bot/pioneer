@@ -145,3 +145,57 @@ def test_change_passcode_and_generated_first_admin(monkeypatch):
     auth.ensure_bootstrap()
     u = get_db().users.find_one({"_id": "chief"})
     assert u["must_change"] and u["role"] == "ADMIN"
+
+
+def test_first_run_setup_creates_the_administrator_once(monkeypatch):
+    get_db().users.delete_many({})
+    monkeypatch.delenv("PIONEER_ADMIN_PASSWORD")
+    # not allowed unless the deployment says so: a server keeps the configured / generated administrator
+    assert client().get("/api/auth/setup").json()["needed"] is False
+    assert client().post("/api/auth/setup", json={"username": "boss", "passcode": "Strong-pass-123"}).status_code == 401
+    monkeypatch.setenv("PIONEER_FIRST_RUN_SETUP", "true")
+    auth.ensure_bootstrap()
+    assert not get_db().users.find_one({}), "with first-run setup on, no random administrator is made"
+    assert client().get("/api/auth/setup").json()["needed"] is True
+    c = client()
+    assert c.post("/api/auth/setup", json={"username": "boss", "passcode": "short"}).status_code == 422
+    r = c.post("/api/auth/setup", json={"username": "boss", "display_name": "Jordan Reyes", "email": "boss@example.com", "passcode": "Strong-pass-123"})
+    assert r.status_code == 200 and r.json()["role"] == "ADMIN" and "admin" in r.json()["modules"]
+    assert c.get("/api/admin/users").status_code == 200                       # signed in straight away
+    assert client().get("/api/auth/setup").json()["needed"] is False
+    again = client().post("/api/auth/setup", json={"username": "mallory", "passcode": "Strong-pass-456"})
+    assert again.status_code == 401 and not get_db().users.find_one({"_id": "mallory"})
+    assert get_db().auth_log.find_one({"event": "first_run_setup", "username": "boss"})
+
+
+def test_admin_adds_a_user_with_a_temporary_password(monkeypatch):
+    admin = signed_in("chief", ADMIN_PW)
+    body = {"username": "j.reyes", "display_name": "Jordan Reyes", "email": "j.reyes@example.com", "department": "Contracts",
+            "role": "USER", "groups": ["Bid team"], "clearances": ["Public", "Internal", "Commercially confidential"]}
+    assert admin.post("/api/admin/users", json={**body, "groups": []}).status_code == 422          # needs a group
+    assert admin.post("/api/admin/users", json={**body, "email": "nope"}).status_code == 422
+    r = admin.post("/api/admin/users", json=body)
+    assert r.status_code == 200, r.text
+    tmp = r.json()["temporary_password"]
+    assert r.json()["must_change"] and r.json()["clearances"] == ["Public", "Internal", "Commercially confidential"]
+    assert admin.post("/api/admin/users", json=body).status_code == 422                            # taken
+    assert "temporary_password" not in str(admin.get("/api/admin/users").json())
+    # with the temporary password: nothing but changing it
+    u = signed_in("j.reyes", tmp)
+    assert u.get("/api/auth/me").json()["must_change"] is True
+    r = u.get("/api/opportunities/OPP-1/workflow")
+    assert r.status_code == 403 and "temporary password" in r.json()["detail"]
+    assert u.post("/api/auth/change-passcode", json={"current": tmp, "passcode": "Jordans-own-pass-9"}).status_code == 200
+    assert u.get("/api/auth/me").json()["must_change"] is False
+    assert u.get("/api/opportunities/OPP-1/workflow").status_code == 404                           # now an ordinary bid-team user
+    signed_in("j.reyes", "Jordans-own-pass-9")
+    # only administrators add users
+    assert u.post("/api/admin/users", json={**body, "username": "x.y"}).status_code == 403
+    assert get_db().audit.find_one({"action": "user_created", "detail.user": "j.reyes"})
+
+
+def test_access_request_keeps_the_name_given():
+    c = client()
+    assert c.post("/api/auth/request-access", json={"username": "sam.lee", "display_name": "Sam Lee", "email": "sam@example.com",
+                                                    "department": "Sourcing", "passcode": "Sams-pass-1234"}).status_code == 200
+    assert get_db().users.find_one({"_id": "sam.lee"})["display_name"] == "Sam Lee"

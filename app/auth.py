@@ -90,9 +90,9 @@ def check_passcode(passcode: str, stored: str) -> bool:
 
 def passcode_problem(passcode: str) -> Optional[str]:
     if len(passcode or "") < 10:
-        return "Passcode must be at least 10 characters"
+        return "The password must be at least 10 characters"
     if not re.search(r"[A-Za-z]", passcode) or not re.search(r"\d", passcode):
-        return "Passcode must contain letters and digits"
+        return "The password must contain letters and digits"
     return None
 
 
@@ -112,6 +112,9 @@ def ensure_bootstrap() -> None:
         return
     user = os.getenv("PIONEER_ADMIN_USER", "admin")
     pw = os.getenv("PIONEER_ADMIN_PASSWORD")
+    if not pw and first_run_allowed():
+        log.warning("Pioneer has no users yet: open the app in a browser to create the administrator account.")
+        return
     generated = not pw
     if generated:
         pw = secrets.token_urlsafe(12) + "7a"
@@ -125,6 +128,79 @@ def ensure_bootstrap() -> None:
         log.warning("Pioneer first administrator created: user %r, passcode %r", user, pw)
         log.warning("Sign in and change it, or set PIONEER_ADMIN_PASSWORD before first start.")
         log.warning("=" * 70)
+
+
+def first_run_allowed() -> bool:
+    """First-run setup: the sign-in page creates the first administrator. Only with
+    PIONEER_FIRST_RUN_SETUP=true (the local Docker setup sets it; a server sets PIONEER_ADMIN_PASSWORD instead)."""
+    return os.getenv("PIONEER_FIRST_RUN_SETUP", "false").lower() == "true"
+
+
+def setup_needed() -> bool:
+    return enabled() and first_run_allowed() and not get_db().users.count_documents({}, limit=1)
+
+
+def setup_admin(username: str, display_name: str, email: str, passcode: str, request=None) -> tuple[str, dict]:
+    """Create the first administrator from the sign-in page, then sign them in. Refused once any user exists."""
+    db = get_db()
+    if not setup_needed():
+        raise PermissionError("Pioneer is already set up: sign in instead")
+    username, email = (username or "").strip(), (email or "").strip()
+    if not USERNAME.match(username):
+        raise ValueError("Username: 3-40 letters, digits, dot, dash or underscore")
+    if email and not EMAIL.match(email):
+        raise ValueError("Enter a valid email address")
+    p = passcode_problem(passcode)
+    if p:
+        raise ValueError(p)
+    try:     # one setup only, even if two people submit at the same moment
+        db.settings.insert_one({"_id": "first_run_setup", "by": username, "at": now()})
+    except Exception:
+        raise PermissionError("Pioneer is already set up: sign in instead")
+    db.users.insert_one({"_id": username, "email": email, "department": "Administration", "display_name": (display_name or "").strip()[:80] or username,
+                         "passcode": hash_passcode(passcode), "status": "ACTIVE", "role": "ADMIN", "groups": ["Administrators"],
+                         "created_at": now(), "approved_by": "first-run setup", "must_change": False,
+                         "clearances": list(DEFAULT_CLEARANCES), "us_person": False, "cui_trained": False, "org_wide": False, "facilities": []})
+    _log("first_run_setup", username, True, request)
+    return login(username, passcode, request)
+
+
+def _temporary_password() -> str:
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ"
+    return "".join(secrets.choice(alphabet) for _ in range(6)) + "-" + "".join(secrets.choice("23456789") for _ in range(4)) + \
+        "-" + "".join(secrets.choice(alphabet) for _ in range(4))
+
+
+def create_user(body: dict, admin: str) -> dict:
+    """An administrator adds a user directly (no access request). They get a temporary password, shown once,
+    which they must change at their first sign-in."""
+    db = get_db()
+    username = (body.get("username") or "").strip()
+    email = (body.get("email") or "").strip()
+    if not USERNAME.match(username):
+        raise ValueError("Username: 3-40 letters, digits, dot, dash or underscore")
+    if not EMAIL.match(email):
+        raise ValueError("Enter a valid email address")
+    if db.users.find_one({"_id": username}):
+        raise ValueError("That username is already taken")
+    role = body.get("role") or "USER"
+    if role not in ("USER", "ADMIN"):
+        raise ValueError("Role must be USER or ADMIN")
+    groups_ = list(body.get("groups") or [])
+    _check_groups(groups_)
+    if not groups_ and role != "ADMIN":
+        raise ValueError("Choose at least one group, so the user can see something")
+    attrs = _attribute_changes({k: body[k] for k in ATTRIBUTES if k in body})
+    pw = _temporary_password()
+    doc = {"_id": username, "email": email, "department": (body.get("department") or "").strip()[:80],
+           "display_name": (body.get("display_name") or "").strip()[:80] or username, "passcode": hash_passcode(pw),
+           "status": "ACTIVE", "role": role, "groups": groups_, "created_at": now(), "approved_by": admin, "approved_at": now(),
+           "must_change": True, "clearances": list(DEFAULT_CLEARANCES), "us_person": False, "cui_trained": False, "org_wide": False,
+           "facilities": [], **attrs}
+    db.users.insert_one(doc)
+    _admin_audit("user_created", admin, {"user": username, "role": role, "groups": groups_, **attrs})
+    _log("user_created", username, True, None, f"by {admin}")
+    return {**me(username), "temporary_password": pw}
 
 
 # ------------------------------------------------------------------ sign-in log
@@ -141,7 +217,7 @@ def login(username: str, passcode: str, request=None) -> tuple[str, dict]:
     db = get_db()
     username = (username or "").strip()
     u = db.users.find_one({"_id": username})
-    generic = "Operator ID or passcode is not correct"
+    generic = "The username or password is not correct"
     if not u:
         _log("sign_in", username, False, request, "unknown user")
         raise PermissionError(generic)
@@ -215,7 +291,7 @@ def change_passcode(username: str, old: str, new: str) -> None:
     db = get_db()
     u = db.users.find_one({"_id": username})
     if not u or not check_passcode(old or "", u["passcode"]):
-        raise PermissionError("Current passcode is not correct")
+        raise PermissionError("The current password is not correct")
     p = passcode_problem(new)
     if p:
         raise ValueError(p)
@@ -225,7 +301,7 @@ def change_passcode(username: str, old: str, new: str) -> None:
 
 # ------------------------------------------------------------------ access requests and resets
 
-def request_access(username: str, email: str, department: str, passcode: str, request=None) -> dict:
+def request_access(username: str, email: str, department: str, passcode: str, request=None, display_name: str = "") -> dict:
     db = get_db()
     username, email, department = (username or "").strip(), (email or "").strip(), (department or "").strip()
     if not USERNAME.match(username):
@@ -239,7 +315,7 @@ def request_access(username: str, email: str, department: str, passcode: str, re
         raise ValueError(p)
     if db.users.find_one({"_id": username}):
         raise ValueError("That username is taken or already requested")
-    db.users.insert_one({"_id": username, "email": email, "department": department, "display_name": username,
+    db.users.insert_one({"_id": username, "email": email, "department": department, "display_name": (display_name or "").strip()[:80] or username,
                          "passcode": hash_passcode(passcode), "status": "PENDING", "role": "USER", "groups": [],
                          "created_at": now(), "requested_at": now(), "clearances": list(DEFAULT_CLEARANCES),
                          "us_person": False, "cui_trained": False, "org_wide": False, "facilities": []})
