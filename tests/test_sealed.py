@@ -74,8 +74,14 @@ WRITES = {
 }
 
 
+_HEX = re.compile(r"[0-9a-fA-F]{16,}")
+
+
 def leaks(text: str) -> list[str]:
-    return [p for p in PROBES if p in text]
+    """Probe values found in a response. Hashes and ids (long hex runs) are dropped first, and a number only counts
+    when it does not continue a longer number (e.g. the microseconds of a time): by chance either can contain a probe."""
+    text = _HEX.sub("#", text)
+    return [p for p in PROBES if re.search(r"(?<![0-9.])" + re.escape(p) if p[0].isdigit() else re.escape(p), text)]
 
 
 @pytest.fixture(scope="module")
