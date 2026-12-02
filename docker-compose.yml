@@ -3,6 +3,12 @@
 #   docker compose up --build
 #
 # then open http://localhost:8000 and click Admin -> Packs & demo data -> Load demo data.
+#
+# Port: 8000 by default, so it runs next to Maestro-SC (localhost:8080) without clashing; the two
+# also use different cookie names, so signing in to one doesn't sign you out of the other.
+# If 8000 is taken too, choose another port:
+#   PIONEER_PORT=8090 docker compose up --build        (then open http://localhost:8090)
+# (Windows PowerShell: $env:PIONEER_PORT=8090; docker compose up --build)
 # Stop with Ctrl+C; "docker compose down" removes the containers (your data stays in the
 # volumes); "docker compose down -v" also deletes the data.
 #
@@ -20,7 +26,7 @@ services:
   app:
     build: .
     restart: unless-stopped
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:${PIONEER_PORT:-8000}:8000"]   # this computer only; the container always listens on 8000
     environment:
       MONGO_URI: mongodb://mongo:27017
       MONGO_DB: pioneer
