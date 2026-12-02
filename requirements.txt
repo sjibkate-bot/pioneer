@@ -7,6 +7,8 @@ python-multipart>=0.0.9
 pandas>=2.2
 openpyxl>=3.1
 pdfplumber>=0.11
+reportlab>=4.0        # responses and quotations as PDF
+Pillow>=10.0          # company logo: format check and theme colours
 httpx>=0.27
 google-cloud-storage>=2.18   # object store when STORAGE_BACKEND=gcs
 paho-mqtt>=2.0        # optional: IoT via MQTT (kept from Maestro-SC, not used yet)

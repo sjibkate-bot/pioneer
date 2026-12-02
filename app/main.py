@@ -742,6 +742,46 @@ def document_content(sha256: str):
                     headers={"Content-Disposition": f'attachment; filename="{d.get("filename") or sha256}"'})
 
 
+# ---------------------------------------------------------------- company profile and theme (branding.py)
+@app.get("/api/branding/theme")
+def branding_theme():
+    """Open (the sign-in page uses it): company name, accent colours for light and dark themes, logo version."""
+    from . import branding
+    return branding.public_theme()
+
+
+@app.get("/api/branding/logo")
+def branding_logo():
+    from . import branding
+    got = branding.logo()
+    if not got:
+        raise HTTPException(404, "No logo uploaded")
+    return Response(got[0], media_type=got[1], headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/api/branding/profile")
+def branding_profile():
+    """Company name, address, contact person, codes, logo and colours (used on responses and quotations)."""
+    from . import branding
+    return branding.profile()
+
+
+@app.put("/api/branding/profile")
+def branding_profile_set(body: dict = Body(...)):
+    """Configuration module. {user, company_name, address, contact_name, contact_title, contact_email, contact_phone,
+    website, cage_code, uei, primary_override}"""
+    from . import branding
+    return _cfg(branding.set_profile, body, body.get("user") or "")
+
+
+@app.post("/api/branding/logo")
+async def branding_logo_set(file: UploadFile = File(...), user: str = Form("")):
+    """Configuration module. The theme colours are taken from the logo."""
+    from . import branding
+    data = await file.read()
+    return _cfg(branding.set_logo, data, file.filename, user)
+
+
 # ---------------------------------------------------------------- bid workflow for one request (workflow.py)
 def _wf(fn, *a):
     from . import workflow  # noqa: F401

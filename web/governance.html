@@ -45,7 +45,7 @@ main { padding:20px 24px 60px }
 button { font:inherit; padding:7px 14px; border:0; border-radius:3px; color:#fff; background:var(--accent); cursor:pointer; font-weight:600 }
 button.ok { background:#1f8a4c } button.mod { background:#1d6b78 } button.ovr { background:var(--critical) } button.ghost { background:transparent; color:var(--accent); border:1px solid var(--accent) }
 button:disabled { opacity:.45; cursor:default }
-input, textarea, select { font:inherit; padding:7px 9px; border:1px solid var(--line); background:#fff; color:var(--ink) }
+input, textarea, select { font:inherit; padding:7px 9px; border:1px solid var(--line); background:var(--card); color:var(--ink) }
 table { width:100%; border-collapse:collapse; font-size:12.5px } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top }
 th { color:var(--muted); font-weight:500 } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
 .gauge { display:flex; flex-direction:column; align-items:center; padding:10px 0 }
@@ -62,17 +62,18 @@ a.dl { color:inherit; text-decoration:none; border-bottom:1px dashed var(--muted
 .facets { display:grid; grid-template-columns:repeat(5,1fr); gap:12px } .facet h4 { margin:0 0 6px } .facet a { display:flex; justify-content:space-between; padding:3px 6px; text-decoration:none; color:var(--ink); font-size:12.5px; border-radius:3px } .facet a:hover { background:var(--soft) }
 .chips { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; align-items:center } .chip { background:var(--soft); border:1px solid var(--line); padding:3px 8px; border-radius:12px; font-size:12px } .chip a { margin-left:6px; text-decoration:none; color:var(--muted) }
 tr.click { cursor:pointer } tr.click:hover td { background:var(--soft) }
-.drawer { position:fixed; top:0; right:0; bottom:0; width:min(760px,96vw); background:#fff; border-left:1px solid var(--line); box-shadow:-8px 0 24px rgba(0,0,0,.12); overflow:auto; padding:20px 24px; z-index:20; display:none }
+.drawer { position:fixed; top:0; right:0; bottom:0; width:min(760px,96vw); background:var(--card); border-left:1px solid var(--line); box-shadow:-8px 0 24px rgba(0,0,0,.12); overflow:auto; padding:20px 24px; z-index:20; display:none }
 .drawer.open { display:block } .drawer .x { position:absolute; top:12px; right:16px; background:transparent; color:var(--ink); font-size:20px }
 .dimrow { display:grid; grid-template-columns:120px 1fr 60px 50px; gap:10px; align-items:center; margin:4px 0; font-size:12.5px }
 .bar { height:8px; background:color-mix(in srgb, var(--accent) 15%, transparent); border-radius:4px; overflow:hidden } .bar i { display:block; height:100%; background:var(--accent); border-radius:4px }
 .lineage { display:flex; flex-direction:column; gap:0; margin:8px 0 } .step { border-left:2px solid var(--line); padding:4px 0 10px 14px; position:relative } .step:before { content:""; position:absolute; left:-6px; top:8px; width:10px; height:10px; border-radius:50%; background:var(--c, var(--accent)) }
 .step b { font-size:12px; letter-spacing:.08em; text-transform:uppercase; font-family:var(--mono) } pre.row { background:var(--soft); padding:8px; font-size:11.5px; overflow:auto; max-height:220px; margin:4px 0 0 }
-.tip { position:fixed; pointer-events:none; background:#fff; border:1px solid var(--line); padding:6px 9px; font-size:12px; display:none; box-shadow:0 4px 12px rgba(0,0,0,.12) }
+.tip { position:fixed; pointer-events:none; background:var(--card); border:1px solid var(--line); padding:6px 9px; font-size:12px; display:none; box-shadow:0 4px 12px rgba(0,0,0,.12) }
 /* Pioneer look (same as the main screens) */
+header.top .brand { display:flex; gap:12px; align-items:center; text-decoration:none } header.top .brand img { height:34px; max-width:140px; object-fit:contain }
 :root { --bg:#f4f6f8; --ink:#1b2430; --ink2:#4a5563; --muted:#7b8594; --line:#e3e7ec; --accent:#1f5fa8 }
 body { font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
-header.top { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+header.top { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
 header.top .logo { font-weight:600; font-size:19px; letter-spacing:.28em; color:var(--ink); text-decoration:none; font-family:inherit }
 header.top nav.mainnav { margin:0; display:flex; gap:6px; font-size:14px }
 header.top nav.mainnav a { color:var(--ink2); padding:7px 14px; border-radius:8px; line-height:1.2; text-align:center; text-decoration:none }
@@ -83,10 +84,17 @@ header.top .user input { border:1px solid #cfd6de; border-radius:8px; padding:6p
 .kpis { border-radius:10px; overflow:hidden; box-shadow:0 1px 2px rgba(16,24,40,.06) }
 .card, .layer { border-radius:10px; box-shadow:0 1px 2px rgba(16,24,40,.06) }
 .tabs a.on { border-color:var(--accent) }
+html[data-theme="dark"] { --bg:#0f141a; --card:#151b22; --ink:#e6ebf1; --ink2:#b3bdc9; --muted:#8a95a3; --line:#26303b; --soft:#1a212a; --surface:#151b22; color-scheme:dark }
+html[data-theme="dark"] header.top, html[data-theme="dark"] .card, html[data-theme="dark"] .layer, html[data-theme="dark"] .kpis, html[data-theme="dark"] .kpi, html[data-theme="dark"] .drawer { background:var(--card) !important; color:var(--ink) }
+html[data-theme="dark"] header.top nav.mainnav a:hover { background:#1c242e } html[data-theme="dark"] header.top .user input { background:#151b22; color:var(--ink); border-color:#33404d }
+html[data-theme="dark"] th { background:#1a212a !important } html[data-theme="dark"] td, html[data-theme="dark"] th { border-color:#26303b }
+html[data-theme="dark"] body { background:var(--bg); color:var(--ink) } html[data-theme="dark"] h1, html[data-theme="dark"] h2, html[data-theme="dark"] h3, html[data-theme="dark"] .k, html[data-theme="dark"] .v { color:var(--ink) }
+html[data-theme="dark"] .tabs a { color:var(--ink2) } html[data-theme="dark"] .tabs a.on { color:var(--ink) } html[data-theme="dark"] .muted, html[data-theme="dark"] .lab { color:var(--muted) }
+html[data-theme="dark"] header.top .logo { color:var(--ink) }
 </style>
 </head>
 <body>
-<header class="top"><a class="logo" href="/#bids">PIONEER</a>
+<header class="top"><a class="brand" href="/#bids"><img id="brandLogo" alt="" hidden><span class="logo">PIONEER</span></a>
   <nav class="mainnav"><a href="/#bids">Bid<br>Management</a><a href="/#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="/#catalogue">Capability<br>Catalogue</a>
     <a href="/#data">Data<br>Explorer</a><a href="/#config">Setup &amp;<br>Configuration</a><a href="/governance" class="on">Data<br>Governance</a><a href="/#admin">Admin<br>Console</a></nav>
   <span class="user"><a href="/#alerts" id="alertsTop">Alerts</a><label class="lab" for="who">Acting as</label><input id="who" placeholder="Your name / role" style="width:170px"></span></header>
@@ -100,6 +108,16 @@ header.top .user input { border:1px solid #cfd6de; border-radius:8px; padding:6p
 <div class="tip" id="tip"></div>
 <aside class="drawer" id="drawer" aria-label="Record detail"><button class="x" onclick="closeDrawer()" aria-label="Close">×</button><div id="dbody"></div></aside>
 <script>
+// same theme as the main screens: light / dark from the toggle there, accent from the company logo
+(function () {
+  const mode = localStorage.pioneerTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = mode;
+  fetch("/api/branding/theme").then(r => r.json()).then(t => {
+    if (t.accent) { document.documentElement.style.setProperty("--accent", mode === "dark" ? t.accent_dark : t.accent);
+      document.querySelectorAll("header.top nav.mainnav a.on").forEach(a => a.style.background = mode === "dark" ? t.accent_soft_dark : t.accent_soft); }
+    if (t.has_logo) { const i = document.getElementById("brandLogo"); i.src = "/api/branding/logo?v=" + t.logo_version; i.hidden = false; }
+  }).catch(() => {});
+})();
 const $ = s => document.querySelector(s);
 const esc = v => v == null ? "—" : String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d});
@@ -334,7 +352,7 @@ const VIEWS = {
     const s = await api("/api/governance/stage/monitor"), m = s.monitor, mix = o.layers.silver.grade_mix || {}, total = Object.values(mix).reduce((a, b) => a + b, 0) || 1;
     const seg = ["A", "B", "C", "D"].filter(g => mix[g]).map(g => { const pct = 100 * mix[g] / total;
       return `<div onclick="location.hash='#drill?grade=${g}'" style="cursor:pointer;flex:${mix[g]};background:${GRADE_COLOR[g]};${g === "B" || g === "C" ? "color:#0b0b0b" : ""}" title="Grade ${g}: ${mix[g]} records (${pct.toFixed(1)}%) - click to open">${pct >= 8 ? g + " " + pct.toFixed(0) + "%" : ""}</div>`; }).join("");
-    const tile = (l, v, target, ok) => `<div class="kpi" style="border:1px solid var(--line);background:#fff"><div class="lab">${l}</div><div class="v ${ok == null ? "" : ok ? "good" : "bad"}">${esc(v)}</div><div class="s">${esc(target)}</div></div>`;
+    const tile = (l, v, target, ok) => `<div class="kpi" style="border:1px solid var(--line);background:var(--card)"><div class="lab">${l}</div><div class="v ${ok == null ? "" : ok ? "good" : "bad"}">${esc(v)}</div><div class="s">${esc(target)}</div></div>`;
     v.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
       ${tile("Records grade A/B", m.gold_ab_pct == null ? "—" : num(m.gold_ab_pct, 1) + "%", `target ≥ ${m.gold_target_pct}%`, m.gold_ab_pct == null ? null : m.gold_ab_pct >= m.gold_target_pct)}
       ${tile("Quarantine aging", num(m.quarantine_avg_age_days, 1) + " days", `target < 5 days · ${m.quarantine_overdue} overdue`, m.quarantine_overdue === 0)}

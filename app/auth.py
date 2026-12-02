@@ -435,9 +435,10 @@ def sign_in_log(limit: int = 200) -> list[dict]:
 
 # ------------------------------------------------------------------ module guard
 
-OPEN_PATHS = ("/login", "/request-access", "/reset-passcode", "/api/auth/", "/api/health", "/favicon")
+OPEN_PATHS = ("/login", "/request-access", "/reset-passcode", "/api/auth/", "/api/health", "/favicon",
+              "/api/branding/theme", "/api/branding/logo")
 API_MODULE = [  # (prefix, module, methods or None for all)
-    ("/api/admin", "admin", None), ("/api/alerts", None, None),
+    ("/api/admin", "admin", None), ("/api/alerts", None, None), ("/api/branding", "configuration", {"PUT", "POST"}),
     ("/api/sourcing-events", "buy", None), ("/api/opportunities", "sell", None),
     ("/api/workflow/config/setup", "configuration", None), ("/api/workflow/config/propose", "configuration", None),
     ("/api/workflow/changes", None, None), ("/api/workflow/config", None, None), ("/api/workflow", "sell", None), ("/api/governance", "governance", None), ("/api/audit", "governance", None), ("/api/ai/calls", "governance", None),

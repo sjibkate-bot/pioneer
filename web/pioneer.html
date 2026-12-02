@@ -12,13 +12,25 @@
   --surface:#ffffff; --s1:#1f5fa8; --good:#2e7d4f; --warning:#a87a12; --serious:#c46a2b; --critical:#b4232c;
   --g:#2e7d4f; --a:#a87a12; --r:#a51d24; --g-soft:#e5f3ea; --a-soft:#fbf1dc; --r-soft:#fbe6e7;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --radius:10px; --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.05);
+  --radius:10px; --line2:#eef1f4; --line3:#cfd6de; --soft:#fafbfc; --shadow-lg:-8px 0 24px rgba(16,24,40,.12); --shadow:0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.05);
 }
+[data-theme="dark"] {
+  --paper:#0f141a; --panel:#151b22; --card:#151b22; --surface:#151b22; --ink:#e6ebf1; --ink2:#b3bdc9; --muted:#8a95a3;
+  --line:#26303b; --line2:#202832; --line3:#33404d; --soft:#1a212a; --hover:#1c242e; --accent-ink:#0f141a;
+  --g:#5cc08a; --a:#e0b04a; --r:#f07a80; --good:#5cc08a; --warning:#e0b04a; --critical:#f07a80;
+  --g-soft:#16301f; --a-soft:#33290f; --r-soft:#3a1a1d; --shadow:none; --shadow-lg:-8px 0 24px rgba(0,0,0,.5); color-scheme:dark;
+}
+[data-theme="dark"] .mini .g, [data-theme="dark"] .mini .a, [data-theme="dark"] .mini .r { border-color:transparent }
+[data-theme="dark"] .banner.ok { border-color:#24513a } [data-theme="dark"] .banner.wait { border-color:#5c4a17 } [data-theme="dark"] .banner.info { border-color:#2b4566 }
+.brand { display:flex; align-items:center; gap:12px; text-decoration:none !important } .brand img { height:34px; max-width:140px; object-fit:contain }
+.themebtn { background:transparent; color:var(--ink2); border:1px solid var(--line3); border-radius:16px; padding:4px 12px; font-size:13px }
+.swatch { display:inline-block; width:28px; height:28px; border-radius:6px; border:1px solid var(--line3); vertical-align:middle; margin-right:6px }
+
 * { box-sizing:border-box }
 body { margin:0; background:var(--paper); color:var(--ink); font:14px/1.5 var(--sans) }
 a { color:var(--accent); text-decoration:none } a:hover { text-decoration:underline }
 .mono { font-size:12px; color:var(--muted) }
-header { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
+header { display:flex; align-items:center; gap:28px; padding:0 28px; height:68px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5 }
 .logo { font-weight:600; font-size:19px; letter-spacing:.28em; color:var(--ink); text-decoration:none !important }
 nav { display:flex; gap:6px; flex-wrap:wrap; align-items:center }
 nav a { color:var(--ink2); padding:7px 14px; border-radius:8px; font-size:14px; line-height:1.2; text-align:center; text-decoration:none !important }
@@ -26,7 +38,7 @@ nav a:hover { background:var(--hover); color:var(--ink) }
 nav a.on { background:var(--accent-soft); color:var(--accent); font-weight:600 }
 #whoami { margin-left:auto; display:flex; gap:12px; align-items:center; color:var(--ink2); font-size:14px; white-space:nowrap }
 #whoami .who { padding:4px 12px; border:1px solid var(--line); border-radius:16px; background:var(--paper) }
-.alertbar { padding:6px 28px; background:#fff; border-bottom:1px solid var(--line); color:var(--critical); display:flex; gap:8px; align-items:center; font-size:12px }
+.alertbar { padding:6px 28px; background:var(--card); border-bottom:1px solid var(--line); color:var(--critical); display:flex; gap:8px; align-items:center; font-size:12px }
 .alertbar .dot { width:7px; height:7px; border-radius:50%; background:var(--critical) }
 .alertbar.calm { color:var(--muted) } .alertbar.calm .dot { background:var(--good) } .alertbar a { color:inherit }
 main { max-width:1440px; margin:0 auto; padding:28px 28px 80px }
@@ -34,20 +46,20 @@ main { max-width:1440px; margin:0 auto; padding:28px 28px 80px }
 h1 { font-size:32px; line-height:1.15; margin:0 0 4px; font-weight:400; letter-spacing:-.01em }
 .titlebar { margin-bottom:22px } .titlebar .mono { font-size:15px; color:var(--ink2) }
 .grid4 { display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:14px }
-.mod { background:#fff; padding:20px; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); color:var(--ink); display:block }
+.mod { background:var(--card); padding:20px; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); color:var(--ink); display:block }
 .mod:hover { border-color:var(--accent); text-decoration:none } .mod h3 { margin:0 0 6px; font-size:16px; font-weight:600 } .mod p { margin:0; color:var(--ink2); font-size:13px }
 .badge { display:inline-block; font-size:11px; padding:2px 8px; border-radius:10px; background:var(--paper); color:var(--muted); margin-top:10px }
 .badge.live { background:var(--accent-soft); color:var(--accent) }
-.panel { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:18px }
+.panel { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:20px; margin-bottom:18px }
 .panel h2 { margin:0 0 12px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2) } .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center }
-select, input, button, textarea { font:inherit; color:var(--ink); background:#fff; border:1px solid #cfd6de; border-radius:8px; padding:8px 11px }
+select, input, button, textarea { font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line3); border-radius:8px; padding:8px 11px }
 select:focus, input:focus { outline:2px solid var(--accent-soft); border-color:var(--accent) }
-button { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; font-weight:500 }
-button:hover { filter:brightness(1.08) } button.ghost { background:#fff; color:var(--accent) }
+button { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); cursor:pointer; font-weight:500 }
+button:hover { filter:brightness(1.08) } button.ghost { background:var(--card); color:var(--accent) }
 .tag { font-size:11px; padding:2px 8px; border:1px solid currentColor; border-radius:10px; display:inline-flex; gap:5px; align-items:center; color:var(--ink2) }
 .tag.critical { color:var(--r) } .tag.warning { color:var(--a) } .tag.good { color:var(--g) } .tag.serious { color:var(--serious) }
 table { border-collapse:collapse; width:100%; font-size:13px } th, td { padding:9px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top }
-th { color:var(--ink2); font-weight:600; background:#fafbfc } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
+th { color:var(--ink2); font-weight:600; background:var(--soft) } td.n, th.n { text-align:right; font-variant-numeric:tabular-nums }
 td.sealed { color:var(--muted); font-style:italic }
 .rag { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:500; white-space:nowrap }
 .rag.g { color:var(--g); background:var(--g-soft) } .rag.a { color:var(--a); background:var(--a-soft) } .rag.r { color:var(--r); background:var(--r-soft) }
@@ -55,12 +67,12 @@ td.when { white-space:nowrap } td.long { min-width:220px }
 details summary { cursor:pointer; color:var(--ink2); margin:8px 0; font-size:12px }
 .split { display:grid; grid-template-columns:3fr 1fr; gap:16px } @media (max-width:900px) { .split { grid-template-columns:1fr } }
 .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-bottom:16px }
-.stat { background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:14px } .stat .v { font-size:26px; font-weight:600 } .stat .l { color:var(--muted) }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px } .stat .v { font-size:26px; font-weight:600 } .stat .l { color:var(--muted) }
 .empty { color:var(--muted); padding:20px 0 }
-dialog { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:24px; max-width:560px; width:92vw }
+dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:24px; max-width:560px; width:92vw }
 dialog::backdrop { background:rgba(16,24,40,.45) } dialog h2 { margin:0 0 10px; font-size:18px } dialog label { display:block; margin:10px 0 4px; font-size:12px; color:var(--ink2) }
 dialog input { width:100% } dialog ul { margin:6px 0; padding-left:18px; color:var(--ink2) }
-button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:#fff; color:var(--ink); border-color:#cfd6de }
+button.danger { background:var(--critical); border-color:var(--critical); color:#fff } button.plain { background:var(--card); color:var(--ink); border-color:var(--line3) }
 button:disabled { opacity:.45; cursor:not-allowed }
 /* Configuration tabs and workflow setup */
 .tabsbar { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-6px 0 20px } .tabsbar a { padding:10px 16px; color:var(--ink2); border-bottom:2px solid transparent; font-weight:500 }
@@ -69,64 +81,65 @@ button:disabled { opacity:.45; cursor:not-allowed }
 .banner.wait { background:var(--a-soft); border-color:#ecd49c } .banner.info { background:var(--accent-soft); border-color:#bcd3ef }
 .stagecfg { display:grid; grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:14px }
 .stagecfg .panel { margin:0 } .stagecfg .n { font-size:12px; color:var(--muted) } .stagecfg label.f { display:block; font-size:12px; color:var(--ink2); margin:10px 0 4px }
-.stagecfg input, .stagecfg select { width:100% } .chk { display:grid; grid-template-columns:1fr 108px; gap:8px; align-items:center; padding:8px 0; border-top:1px solid #eef1f4; font-size:13px }
+.stagecfg input, .stagecfg select { width:100% } .chk { display:grid; grid-template-columns:1fr 108px; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--line2); font-size:13px }
 .chk small { display:block; color:var(--muted) } .appr { display:flex; gap:8px; align-items:center; margin:6px 0 } .appr .ok { color:var(--g); font-weight:600 }
 /* Bid workflow */
-.prog { display:flex; margin:4px 0 22px; padding:18px 10px 4px; background:#fff; border:1px solid var(--line); border-radius:10px }
+.prog { display:flex; margin:4px 0 22px; padding:18px 10px 4px; background:var(--card); border:1px solid var(--line); border-radius:10px }
 .pstep { flex:1; text-align:center; position:relative; padding:0 4px 12px; font-size:13px } .pstep::before { content:""; position:absolute; top:15px; left:-50%; width:100%; height:3px; background:#e3e7ec; z-index:0 }
 .pstep:first-child::before { display:none } .pstep.done::before, .pstep.current::before, .pstep.stopped::before { background:var(--g) }
-.pstep .dot { position:relative; z-index:1; width:32px; height:32px; border-radius:50%; display:inline-grid; place-items:center; background:#fff; border:2px solid #cfd6de; color:var(--muted); font-weight:600 }
+.pstep .dot { position:relative; z-index:1; width:32px; height:32px; border-radius:50%; display:inline-grid; place-items:center; background:var(--card); border:2px solid var(--line3); color:var(--muted); font-weight:600 }
 .pstep.done .dot { background:var(--g); border-color:var(--g); color:#fff } .pstep.current .dot { border-color:var(--accent); color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft) }
 .pstep.stopped .dot { background:var(--r); border-color:var(--r); color:#fff } .pstep b { display:block; margin-top:6px; font-weight:500 } .pstep.current b { color:var(--accent); font-weight:600 }
 .pstep small { display:block; color:var(--muted); font-size:11px } .stepcard h2.big { font-size:22px; text-transform:none; letter-spacing:0; color:var(--ink); font-weight:500; margin:2px 0 4px }
-.stepcard .meta { color:var(--ink2); margin:0 0 14px } .sub2 { font-size:13px; font-weight:600; color:var(--ink2); margin:0 0 4px } .fix { margin-top:10px; padding:12px; background:#fafbfc; border:1px dashed #cfd6de; border-radius:8px }
+.stepcard .meta { color:var(--ink2); margin:0 0 14px } .sub2 { font-size:13px; font-weight:600; color:var(--ink2); margin:0 0 4px } .fix { margin-top:10px; padding:12px; background:var(--soft); border:1px dashed var(--line3); border-radius:8px }
 .bigbtn { padding:10px 18px; font-size:15px } details.more { margin-top:14px; border-top:1px solid var(--line); padding-top:10px } details.more summary { font-size:13px }
-.stepper { display:flex; gap:0; margin:6px 0 18px; overflow-x:auto } .stepper .st { flex:1; min-width:130px; position:relative; padding:12px 14px 12px 22px; background:#fff; border:1px solid var(--line); margin-right:-1px; font-size:13px }
+.stepper { display:flex; gap:0; margin:6px 0 18px; overflow-x:auto } .stepper .st { flex:1; min-width:130px; position:relative; padding:12px 14px 12px 22px; background:var(--card); border:1px solid var(--line); margin-right:-1px; font-size:13px }
 .stepper .st:first-child { border-radius:10px 0 0 10px } .stepper .st:last-child { border-radius:0 10px 10px 0 }
 .stepper .st b { display:block; font-size:14px; font-weight:600; margin-bottom:2px } .stepper .st small { color:var(--muted); display:block }
 .stepper .st.done { background:var(--g-soft) } .stepper .st.done b::before { content:"✓ "; color:var(--g) }
 .stepper .st.current { background:var(--accent-soft); border-color:var(--accent); z-index:1 } .stepper .st.current b { color:var(--accent) }
 .stepper .st.stopped { background:var(--r-soft) } .stepper .st .late { color:var(--r); font-weight:600 }
-.checks { list-style:none; padding:0; margin:0 0 14px } .checks li { padding:8px 0; border-bottom:1px solid #eef1f4; display:flex; gap:10px }
+.checks { list-style:none; padding:0; margin:0 0 14px } .checks li { padding:8px 0; border-bottom:1px solid var(--line2); display:flex; gap:10px }
 .checks .i { width:22px; height:22px; border-radius:50%; display:grid; place-items:center; flex:none; font-size:12px; font-weight:700 }
 .checks .ok .i { background:var(--g-soft); color:var(--g) } .checks .no .i { background:var(--r-soft); color:var(--r) } .checks .warn .i { background:var(--a-soft); color:var(--a) }
 .checks small { display:block; color:var(--muted) } .wfgrid { display:grid; grid-template-columns:2fr 1fr; gap:16px; align-items:start } @media (max-width:1000px) { .wfgrid { grid-template-columns:1fr } }
-.hist { list-style:none; padding:0; margin:0; font-size:13px } .hist li { padding:8px 0; border-bottom:1px solid #eef1f4 } .hist small { color:var(--muted) }
+.hist { list-style:none; padding:0; margin:0; font-size:13px } .hist li { padding:8px 0; border-bottom:1px solid var(--line2) } .hist small { color:var(--muted) }
 /* Bid Management dashboard */
 .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:18px } @media (max-width:900px) { .kpis { grid-template-columns:repeat(2,1fr) } }
-.kpi { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 20px; cursor:pointer; text-align:left; color:var(--ink) }
+.kpi { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px 20px; cursor:pointer; text-align:left; color:var(--ink) }
 .kpi:hover, .kpi.on { border-color:var(--accent) } .kpi .l { color:var(--ink2); font-size:15px } .kpi .v { font-size:36px; font-weight:500; margin-top:4px } .kpi .s { color:var(--muted); font-size:12px }
 .board { display:grid; grid-template-columns:230px 1fr 290px; gap:16px; align-items:start } @media (max-width:1200px) { .board { grid-template-columns:200px 1fr } .board .right { grid-column:1 / -1 } }
-.card { background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow) }
+.card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow) }
 .card h3 { margin:0; padding:16px 18px 10px; font-size:13px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--ink2) }
-.steps { padding:0 10px 12px } .step { display:block; width:100%; text-align:left; background:#fff; color:var(--ink); border:1px solid transparent; border-radius:8px; padding:10px 12px; margin-bottom:4px; cursor:pointer }
+.steps { padding:0 10px 12px } .step { display:block; width:100%; text-align:left; background:var(--card); color:var(--ink); border:1px solid transparent; border-radius:8px; padding:10px 12px; margin-bottom:4px; cursor:pointer }
 .step:hover { background:var(--hover) } .step.on { border-color:var(--accent); background:var(--accent-soft) }
 .step .t { display:flex; justify-content:space-between; font-size:16px } .step .t b { font-weight:500 } .step .t span { color:var(--ink2) }
 .mini { display:flex; gap:4px; margin-top:6px } .mini i { font-style:normal; font-size:11px; min-width:20px; text-align:center; padding:0 5px; border-radius:4px; border:1px solid }
 .mini .g { color:var(--g); background:var(--g-soft); border-color:#b9dcc6 } .mini .a { color:var(--a); background:var(--a-soft); border-color:#ecd49c } .mini .r { color:var(--r); background:var(--r-soft); border-color:#efb9bc }
 .rfqs .top { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--line); color:var(--ink2) }
 .rfqs .top label { display:flex; gap:8px; align-items:center; font-size:14px; color:var(--ink) } .rfqs table { font-size:14px }
-.rfqs th { background:#fff; font-weight:600; color:var(--ink); border-bottom:1px solid var(--line) } .rfqs td { border-bottom:1px solid #eef1f4 }
+.rfqs th { background:var(--card); font-weight:600; color:var(--ink); border-bottom:1px solid var(--line) } .rfqs td { border-bottom:1px solid var(--line2) }
 .rfqs tr.click { cursor:pointer } .rfqs td:nth-child(1), .rfqs td:nth-child(3) { white-space:nowrap } .rfqs tr.click:hover td { background:var(--hover) }
 .rfqs .scroll { max-height:620px; overflow:auto } .sub { display:block; color:var(--muted); font-size:12px }
 .match b { font-weight:600 } .match .lvl { display:inline-block; font-size:10px; font-weight:700; padding:0 5px; border-radius:3px; margin-top:2px }
 .lvl.hi { background:var(--g-soft); color:var(--g) } .lvl.mid { background:var(--a-soft); color:var(--a) } .lvl.lo { background:var(--r-soft); color:var(--r) }
 .bars { padding:0 18px 16px } .bar { display:grid; grid-template-columns:96px 1fr 24px; gap:10px; align-items:center; font-size:14px; margin:7px 0 }
-.bar .track { display:flex; height:12px; border-radius:3px; overflow:hidden; background:#eef1f4 } .bar .track i { display:block; height:100% }
+.bar .track { display:flex; height:12px; border-radius:3px; overflow:hidden; background:var(--line2) } .bar .track i { display:block; height:100% }
 .bar .n { text-align:right; color:var(--ink2) } .legend { display:flex; gap:14px; font-size:12px; color:var(--ink2); margin-top:10px } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
-.drawer { position:fixed; right:0; top:0; bottom:0; width:min(520px, 94vw); background:#fff; box-shadow:-8px 0 24px rgba(16,24,40,.12); padding:24px; overflow:auto; z-index:9; display:none }
-.drawer.open { display:block } .drawer .x { position:absolute; right:16px; top:12px; background:#fff; color:var(--ink2); border:0; font-size:22px }
+.drawer { position:fixed; right:0; top:0; bottom:0; width:min(520px, 94vw); background:var(--card); box-shadow:var(--shadow-lg); padding:24px; overflow:auto; z-index:9; display:none }
+.drawer.open { display:block } .drawer .x { position:absolute; right:16px; top:12px; background:var(--card); color:var(--ink2); border:0; font-size:22px }
 .kv { display:grid; grid-template-columns:150px 1fr; gap:6px 12px; font-size:14px } .kv dt { color:var(--muted) } .kv dd { margin:0 }
 </style>
 </head>
 <body>
 <header>
-  <a class="logo" href="#bids">PIONEER</a>
+  <a class="brand" href="#bids"><img id="brandLogo" alt="" hidden><span class="logo" id="brandName">PIONEER</span></a>
   <nav id="nav">
     <a href="#bids">Bid<br>Management</a><a href="#sourcing">Sourcing &amp;<br>Supplier Bids</a><a href="#catalogue">Capability<br>Catalogue</a>
     <a href="#data">Data<br>Explorer</a><a href="#config">Setup &amp;<br>Configuration</a><a href="/governance">Data<br>Governance</a><a href="#admin">Admin<br>Console</a>
   </nav>
   <span id="whoami"></span>
+  <button class="themebtn" id="themeBtn" title="Light or dark theme">◐ Dark</button>
 </header>
 <div class="alertbar mono calm" id="alertbar"><span class="dot"></span><a href="#alerts" id="alerttext">Loading alerts…</a></div>
 <main id="view"></main>
@@ -144,6 +157,24 @@ button:disabled { opacity:.45; cursor:not-allowed }
 <script src="/static/admin.js"></script>
 <script>
 const $ = s => document.querySelector(s);
+// Theme: light / dark (remembered; follows the system the first time), accent colours from the company logo
+let THEME = {};
+function applyTheme() {
+  const mode = localStorage.pioneerTheme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = mode;
+  const st = document.documentElement.style;
+  if (THEME.accent) { st.setProperty("--accent", mode === "dark" ? THEME.accent_dark : THEME.accent);
+    st.setProperty("--accent-soft", mode === "dark" ? THEME.accent_soft_dark : THEME.accent_soft); st.setProperty("--s1", mode === "dark" ? THEME.accent_dark : THEME.accent); }
+  const b = document.getElementById("themeBtn"); if (b) b.textContent = mode === "dark" ? "☀ Light" : "◐ Dark";
+}
+async function loadTheme() {
+  try { THEME = await fetch("/api/branding/theme").then(r => r.json()); } catch { THEME = {}; }
+  const img = document.getElementById("brandLogo"), nm = document.getElementById("brandName");
+  if (img) { if (THEME.has_logo) { img.src = "/api/branding/logo?v=" + THEME.logo_version; img.hidden = false; } else img.hidden = true; }
+  if (nm) nm.textContent = THEME.has_logo ? "PIONEER" : "PIONEER";
+  applyTheme();
+}
+applyTheme();
 const esc = v => v == null ? "—" : String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = (v, d = 1) => v == null ? "—" : Number(v).toLocaleString(undefined, {maximumFractionDigits: d});
 const dt = v => v ? new Date(v).toLocaleDateString(undefined, {day: "2-digit", month: "short", year: "numeric"}) : "—";
@@ -274,6 +305,39 @@ async function showRfq(o) {
     ${journal.rows && journal.rows.length ? `<div class="panel"><h2>Journal</h2>${journal.rows.map(j => `<p><b>${esc(j.author)}</b> · ${fmtDate(j.entry_at)}<br>${esc(j.entry_text)}</p>`).join("")}</div>` : ""}
     <p><a href="#rfq/${encodeURIComponent(o.opportunity_id)}"><button>Open the bid workflow →</button></a></p>`;
   $("#drawer").classList.add("open");
+}
+
+// ------------------------------------------------------------------ Configuration → Company & branding
+async function viewCompany(v) {
+  const p = await api("/api/branding/profile"), canEdit = (ME.modules || []).includes("configuration");
+  const f = (k, l, ph = "", wide) => `<div style="${wide ? "grid-column:1 / -1" : ""}"><label class="f">${l}</label>${k === "address"
+    ? `<textarea data-k="address" rows="3" style="width:100%" ${canEdit ? "" : "disabled"}>${esc(p.address).replace("—", "")}</textarea>`
+    : `<input data-k="${k}" value="${esc(p[k]).replace(/^—$/, "")}" placeholder="${ph}" style="width:100%" ${canEdit ? "" : "disabled"}>`}</div>`;
+  const t = p.theme;
+  v.innerHTML = head("Configuration", "Configuration", "Load data, and set up how a bid moves through the facility.") + cfgTabs("#config/company") +
+    `<div id="cMsg"></div><div class="wfgrid"><div class="panel"><h2>Company profile · used on responses and quotations</h2>
+      <div class="stagecfg" style="grid-template-columns:1fr 1fr;gap:4px 14px">${f("company_name", "Company name", "Northfield Precision Works", true)}${f("address", "Address", "", true)}
+        ${f("contact_name", "Contact person", "e.g. Jordan Reyes")}${f("contact_title", "Title", "Bid Manager")}${f("contact_email", "Email", "bids@example.com")}${f("contact_phone", "Phone", "+1 555 0100")}
+        ${f("website", "Website")}${f("cage_code", "CAGE code")}${f("uei", "UEI / DUNS")}</div>
+      ${canEdit ? '<p style="margin-top:14px"><button id="saveCo">Save company profile</button></p>' : ""}</div>
+    <div><div class="panel"><h2>Logo</h2>${p.logo_sha256 ? `<p><img src="/api/branding/logo?v=${esc(p.logo_sha256.slice(0, 12))}" alt="Company logo" style="max-height:80px;max-width:100%;background:#fff;padding:8px;border-radius:8px"></p><p class="mono">${esc(p.logo_filename)}</p>` : '<p class="empty">No logo yet.</p>'}
+      ${canEdit ? '<div class="row"><input type="file" id="logoFile" accept="image/png,image/jpeg,image/gif,image/webp" style="flex:1"><button id="upLogo">Upload</button></div><p class="mono">PNG, JPEG, GIF or WebP, up to 2 MB. The theme colours are taken from it.</p>' : ""}</div>
+      <div class="panel"><h2>Theme colours</h2>
+        <p><span class="swatch" style="background:${esc(t.accent)}"></span>Light theme <b>${esc(t.accent)}</b> · <span class="swatch" style="background:${esc(t.accent_dark)}"></span>Dark theme <b>${esc(t.accent_dark)}</b></p>
+        <p class="mono">From ${esc(p.primary_override ? "your chosen colour" : p.colors.source)}${p.colors.palette && p.colors.palette.length ? ` · logo palette ${p.colors.palette.map(c => `<span class="swatch" style="width:16px;height:16px;background:${esc(c)}"></span>`).join("")}` : ""}. Contrast with white text: ${t.contrast_on_white}:1 (4.5:1 or more is readable).</p>
+        ${canEdit ? `<div class="row"><label class="mono">Choose a colour instead</label><input type="color" id="pick" value="${esc(p.primary_override || p.colors.primary)}"><button class="plain" id="usePick">Use it</button>${p.primary_override ? '<button class="plain" id="useLogo">Back to the logo colours</button>' : ""}</div>` : ""}</div></div></div>`;
+  const who = () => { const u = (prompt("Your name or role (recorded in the audit log):", ME.username || localStorage.pioneerUser || "") || "").trim(); if (u) localStorage.pioneerUser = u; return u; };
+  const done = async t2 => { await loadTheme(); await viewCompany(v); $("#cMsg").innerHTML = `<div class="banner ok">✓ ${esc(t2)}</div>`; };
+  const fail = e => $("#cMsg").innerHTML = `<div class="banner wait">✗ ${esc(e.message)}</div>`;
+  const put = body => fetch("/api/branding/profile", {method: "PUT", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.detail || r.status); return j; });
+  const on = (sel, fn) => { const el = $(sel); if (el) el.onclick = fn; };
+  on("#saveCo", () => { const u = who(); if (!u) return; const body = {user: u}; v.querySelectorAll("[data-k]").forEach(x => body[x.dataset.k] = x.value);
+    put(body).then(() => done("Company profile saved")).catch(fail); });
+  on("#upLogo", async () => { const fl = $("#logoFile").files[0]; if (!fl) return; const u = who(); if (!u) return; const fd = new FormData(); fd.append("file", fl); fd.append("user", u);
+    const r = await fetch("/api/branding/logo", {method: "POST", body: fd}); const j = await r.json().catch(() => ({})); r.ok ? done("Logo uploaded: the theme now uses its colours") : fail(new Error(j.detail || r.status)); });
+  on("#usePick", () => { const u = who(); if (u) put({user: u, primary_override: $("#pick").value}).then(() => done("Theme colour changed")).catch(fail); });
+  on("#useLogo", () => { const u = who(); if (u) put({user: u, primary_override: ""}).then(() => done("Back to the logo colours")).catch(fail); });
 }
 
 // ------------------------------------------------------------------ Configuration → Bid workflow (set up once; changes need a Manager and a Director)
@@ -455,11 +519,14 @@ async function showOpenings(v) {
 }
 
 // ------------------------------------------------------------------ configuration: load files with classification and scope
-const cfgTabs = on => `<div class="tabsbar">${[["#config", "Load data"], ["#config/workflow", "Bid workflow"]].map(([h, l]) =>
+const cfgTabs = on => `<div class="tabsbar">${[["#config", "Load data"], ["#config/workflow", "Bid workflow"], ["#config/templates", "Response templates"], ["#config/company", "Company & branding"]].map(([h, l]) =>
   `<a href="${h}" class="${on === h ? "on" : ""}">${l}</a>`).join("")}</div>`;
 
 async function viewConfig(v) {
-  if ((location.hash.split("/")[1] || "") === "workflow") return viewWorkflowConfig(v);
+  const sub = (location.hash.split("/")[1] || "").split("?")[0];
+  if (sub === "workflow") return viewWorkflowConfig(v);
+  if (sub === "company") return viewCompany(v);
+  if (sub === "templates" && typeof viewTemplates === "function") return viewTemplates(v);
   v.innerHTML = head("Configuration", "Configuration", "Load data, and set up how a bid moves through the facility.") + cfgTabs("#config") +
     `<div class="panel"><h2 class="mono">Load files · Excel, CSV, JSON, PDF, text</h2>
       <div class="row"><input type="file" id="files" multiple aria-label="Files to load"><input id="uname" placeholder="Your name or role" aria-label="Your name or role">
@@ -573,7 +640,8 @@ addEventListener("hashchange", route);
   $("#whoami").innerHTML = ME.username ? `<a href="#account" class="who">${esc(ME.display_name || ME.username)}</a><a href="#" id="signout">Sign out</a>` : '<span class="who">Sign-in off</span>';
   const so = $("#signout"); if (so) so.onclick = async e => { e.preventDefault(); await fetch("/api/auth/logout", {method: "POST"}); location.href = "/login"; };
   if (ME.must_change) location.hash = "#account";
-  loadAlerts(); route();
+  $("#themeBtn").onclick = () => { localStorage.pioneerTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; applyTheme(); };
+  loadTheme(); loadAlerts(); route();
 })();
 </script>
 </body>
